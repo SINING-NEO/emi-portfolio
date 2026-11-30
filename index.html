@@ -29,7 +29,13 @@
   </header>
 
   <main id="top">
-    <section class="hero" aria-label="Introduction">
+    <section class="hero" aria-label="Introduction" data-hero>
+      <div class="hero-bg" aria-hidden="true">
+        <img src="assets/emi.jpg" alt="" width="1280" height="960" decoding="async" fetchpriority="high" data-hero-img>
+        <canvas class="hero-canvas" data-hero-canvas></canvas>
+        <div class="hero-veil"></div>
+      </div>
+
       <div class="hero-copy">
         <p class="kicker">Phyu Sin Lynn · AI &amp; Data Student</p>
         <h1>portfolio</h1>
@@ -40,28 +46,12 @@
         </div>
       </div>
 
-      <div class="hero-visual" data-hero-visual>
-        <div class="portrait-stage" data-portrait-stage>
-          <button class="portrait-card" type="button" data-portrait aria-label="Emi’s portrait. Move to clear pixels and tilt.">
-            <span class="portrait-glow" aria-hidden="true"></span>
-            <span class="portrait-media">
-              <img src="assets/emi.jpg" alt="" width="1280" height="960" decoding="async" fetchpriority="high" data-portrait-img aria-hidden="true">
-              <canvas class="portrait-canvas" data-portrait-canvas aria-hidden="true"></canvas>
-              <span class="portrait-shine" data-portrait-shine aria-hidden="true"></span>
-            </span>
-            <span class="portrait-caption">
-              <strong>Emi</strong>
-              <span>Year 2 · DAAA</span>
-            </span>
-          </button>
-        </div>
-        <aside class="hero-panel" aria-label="Quick facts">
-          <p><span>Based in</span><strong>Singapore</strong></p>
-          <p><span>Studying</span><strong>Applied AI &amp; Analytics</strong></p>
-          <p><span>CGPA</span><strong>3.92 / 4.00</strong></p>
-          <p><span>Open to</span><strong>ML &amp; data internships</strong></p>
-        </aside>
-      </div>
+      <aside class="hero-panel" aria-label="Quick facts">
+        <p><span>Based in</span><strong>Singapore</strong></p>
+        <p><span>Studying</span><strong>Applied AI &amp; Analytics</strong></p>
+        <p><span>CGPA</span><strong>3.92 / 4.00</strong></p>
+        <p><span>Open to</span><strong>ML &amp; data internships</strong></p>
+      </aside>
     </section>
 
     <section class="about" id="about">
