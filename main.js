@@ -35,13 +35,21 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// 4-color mosaic — cursor punches through to the real photo.
+// Limited-color mosaic — cursor punches through to the real photo.
 const PIXEL_SIZE = 8;
 const PALETTE = [
-  [22, 16, 18],
-  [102, 64, 52],
-  [176, 128, 108],
-  [236, 214, 200],
+  [18, 14, 16],
+  [48, 32, 30],
+  [86, 52, 42],
+  [120, 74, 58],
+  [158, 104, 82],
+  [186, 138, 112],
+  [210, 170, 144],
+  [232, 204, 184],
+  [244, 228, 214],
+  [242, 184, 214],
+  [201, 176, 239],
+  [92, 78, 70],
 ];
 
 const heroPix = {
@@ -69,7 +77,7 @@ function drawCoverImage(ctx, img, w, h) {
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
-function quantizeToFourColors(ctx, w, h) {
+function quantizeToPalette(ctx, w, h) {
   const image = ctx.getImageData(0, 0, w, h);
   const data = image.data;
   for (let i = 0; i < data.length; i += 4) {
@@ -133,7 +141,7 @@ function paintHeroPixels() {
   pixelScratchCtx.clearRect(0, 0, pw, ph);
   pixelScratchCtx.imageSmoothingEnabled = true;
   drawCoverImage(pixelScratchCtx, heroImg, pw, ph);
-  quantizeToFourColors(pixelScratchCtx, pw, ph);
+  quantizeToPalette(pixelScratchCtx, pw, ph);
 
   if (mosaicScratch.width !== w || mosaicScratch.height !== h) {
     mosaicScratch.width = w;
