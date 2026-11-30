@@ -124,14 +124,17 @@ function quantizeToPalette(ctx, w, h) {
   ctx.putImageData(image, 0, 0);
 }
 
-function punchClearOval(ctx, x, y, rx, ry, soft = 0.62) {
+function punchClearOval(ctx, x, y, rx, ry, soft = 0.22) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(Math.max(1, rx), Math.max(1, ry));
+  // Long soft falloff so clear ↔ mosaic blends smoothly.
   const hole = ctx.createRadialGradient(0, 0, soft, 0, 0, 1);
   hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.78, "rgba(0,0,0,1)");
-  hole.addColorStop(0.92, "rgba(0,0,0,0.5)");
+  hole.addColorStop(0.28, "rgba(0,0,0,1)");
+  hole.addColorStop(0.48, "rgba(0,0,0,0.82)");
+  hole.addColorStop(0.68, "rgba(0,0,0,0.48)");
+  hole.addColorStop(0.84, "rgba(0,0,0,0.18)");
   hole.addColorStop(1, "rgba(0,0,0,0)");
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = hole;
@@ -144,7 +147,15 @@ function punchClearOval(ctx, x, y, rx, ry, soft = 0.62) {
 
 function punchSubjectClear(ctx, w, h) {
   CLEAR_ZONES.forEach((zone) => {
-    punchClearOval(ctx, zone.x * w, zone.y * h, zone.rx * w, zone.ry * h, 0.64);
+    // Slightly larger ovals give the feather more room to soften.
+    punchClearOval(
+      ctx,
+      zone.x * w,
+      zone.y * h,
+      zone.rx * 1.18 * w,
+      zone.ry * 1.18 * h,
+      0.2
+    );
   });
 }
 
