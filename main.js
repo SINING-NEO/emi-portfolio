@@ -35,12 +35,13 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// Mosaic grows coarser away from the face; face stays sharp.
-const FACE_CLEAR = { x: 0.58, y: 0.36, rx: 0.15, ry: 0.21 };
-const MOSAIC_LAYERS = [
-  { cell: 14, scale: 2.35 },
-  { cell: 9, scale: 1.55 },
+// Only face + hand stay sharp; everything else is mosaic.
+const CLEAR_ZONES = [
+  { x: 0.55, y: 0.33, rx: 0.145, ry: 0.19 }, // face / glasses
+  { x: 0.63, y: 0.48, rx: 0.13, ry: 0.15 }, // hand under chin
 ];
+const FACE_CLEAR = CLEAR_ZONES[0];
+const MOSAIC_LAYERS = [{ cell: 12, scale: 1 }];
 const PALETTE = [
   [14, 12, 14],
   [32, 24, 26],
@@ -122,14 +123,14 @@ function quantizeToPalette(ctx, w, h) {
   ctx.putImageData(image, 0, 0);
 }
 
-function punchClearOval(ctx, x, y, rx, ry, soft = 0.42) {
+function punchClearOval(ctx, x, y, rx, ry, soft = 0.55) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(Math.max(1, rx), Math.max(1, ry));
   const hole = ctx.createRadialGradient(0, 0, soft, 0, 0, 1);
   hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.55, "rgba(0,0,0,1)");
-  hole.addColorStop(0.78, "rgba(0,0,0,0.55)");
+  hole.addColorStop(0.72, "rgba(0,0,0,1)");
+  hole.addColorStop(0.9, "rgba(0,0,0,0.45)");
   hole.addColorStop(1, "rgba(0,0,0,0)");
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = hole;
@@ -138,6 +139,12 @@ function punchClearOval(ctx, x, y, rx, ry, soft = 0.42) {
   ctx.fill();
   ctx.restore();
   ctx.globalCompositeOperation = "source-over";
+}
+
+function punchSubjectClear(ctx, w, h) {
+  CLEAR_ZONES.forEach((zone) => {
+    punchClearOval(ctx, zone.x * w, zone.y * h, zone.rx * w, zone.ry * h, 0.58);
+  });
 }
 
 function fillMosaicLayer(ctx, cell, w, h) {
@@ -174,8 +181,6 @@ function paintHeroPixels() {
   const w = heroCanvas.width;
   const h = heroCanvas.height;
   const amount = reduceMotion.matches ? 0 : heroPix.reveal;
-  const fx = FACE_CLEAR.x * w;
-  const fy = FACE_CLEAR.y * h;
 
   heroCtx.clearRect(0, 0, w, h);
 
@@ -194,30 +199,13 @@ function paintHeroPixels() {
 
   mosaicScratchCtx.clearRect(0, 0, w, h);
 
-  // Coarse → finer rings so pixels grow away from the face.
-  MOSAIC_LAYERS.forEach((layer, index) => {
+  // Full mosaic, then cut out only the face + hand.
+  MOSAIC_LAYERS.forEach((layer) => {
     layerScratchCtx.clearRect(0, 0, w, h);
     fillMosaicLayer(layerScratchCtx, layer.cell, w, h);
-    punchClearOval(
-      layerScratchCtx,
-      fx,
-      fy,
-      FACE_CLEAR.rx * layer.scale * w,
-      FACE_CLEAR.ry * layer.scale * h,
-      index === 0 ? 0.5 : 0.38
-    );
     mosaicScratchCtx.drawImage(layerScratch, 0, 0);
   });
-
-  // Fully clear face window.
-  punchClearOval(
-    mosaicScratchCtx,
-    fx,
-    fy,
-    FACE_CLEAR.rx * w,
-    FACE_CLEAR.ry * h,
-    0.32
-  );
+  punchSubjectClear(mosaicScratchCtx, w, h);
 
   // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
