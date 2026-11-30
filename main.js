@@ -296,9 +296,13 @@ function layoutCarousel() {
   if (!n) return;
 
   const width = carousel.cards[0].offsetWidth || 240;
-  const small = window.innerWidth < 640;
-  const ideal = n > 2 ? (width / 2 + 28) / Math.tan(Math.PI / n) : width;
-  carousel.R = Math.min(small ? 480 : 920, Math.max(width * (small ? 0.95 : 1.15), ideal));
+  const small = window.innerWidth < 760;
+  // Keep a clear gap between neighboring faces on the ring (mobile needs more).
+  const edgeGap = small ? 110 : 36;
+  const ideal = n > 2 ? (width / 2 + edgeGap) / Math.tan(Math.PI / n) : width;
+  const minR = width * (small ? 1.8 : 1.15);
+  const maxR = small ? 1200 : 920;
+  carousel.R = Math.min(maxR, Math.max(minR, ideal));
   carousel.step = 360 / n;
   ring.style.setProperty("--radius", `${carousel.R}px`);
   ring.style.setProperty("--step", `${carousel.step}deg`);
@@ -309,10 +313,15 @@ function layoutCarousel() {
 
 function renderCarousel() {
   const { angle, step, R, cards } = carousel;
-  ring.style.transform = `rotateX(12deg) translateZ(${-R}px) rotateY(${-angle}deg)`;
+  const small = window.innerWidth < 760;
+  const tiltX = small ? 4 : 12;
+  ring.style.transform = `rotateX(${tiltX}deg) translateZ(${-R}px) rotateY(${-angle}deg)`;
 
   let front = 0;
   let best = Infinity;
+  // Mobile: only the front card stays readable; neighbors fade out fast while spinning.
+  const fadeDeg = small ? 34 : 100;
+  const faceK = small ? 0.22 : FACE_K;
 
   cards.forEach((card, index) => {
     const delta = wrap(index * step - angle);
@@ -321,8 +330,19 @@ function renderCarousel() {
       best = abs;
       front = index;
     }
-    card.style.setProperty("--face", `${(-delta * FACE_K).toFixed(2)}deg`);
-    card.style.setProperty("--o", (1 - 0.72 * (abs / 180)).toFixed(3));
+
+    const falloff = Math.max(0, 1 - abs / fadeDeg);
+    const opacity = Math.pow(falloff, small ? 2.35 : 1.2);
+    const scale = small ? 0.74 + 0.26 * opacity : 0.94 + 0.06 * falloff;
+
+    card.style.zIndex = String(Math.round(200 - abs));
+    card.style.setProperty("--face", `${(-delta * faceK).toFixed(2)}deg`);
+    card.style.setProperty("--o", opacity.toFixed(3));
+    card.style.setProperty("--s", scale.toFixed(3));
+    if (small && abs > step * 0.45) card.setAttribute("data-dim", "true");
+    else card.removeAttribute("data-dim");
+    if (opacity < 0.04) card.setAttribute("aria-hidden", "true");
+    else card.removeAttribute("aria-hidden");
   });
 
   setFront(front);

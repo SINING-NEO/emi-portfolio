@@ -584,9 +584,18 @@ a:hover {
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transform: rotateY(var(--face, 0deg));
+  transform: rotateY(var(--face, 0deg)) scale(var(--s, 1));
   opacity: var(--o, 1);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  transform-origin: center center;
+}
+
+.carousel-card[data-dim="true"] {
+  pointer-events: none;
+}
+
+.carousel-card[data-dim="true"] .carousel-face {
+  filter: blur(1.2px) saturate(0.7);
 }
 
 .carousel-card[data-front="true"] .carousel-face {
@@ -984,7 +993,25 @@ body.drawer-open {
   }
 
   .carousel {
-    --perspective: 900px;
+    --card-w: clamp(168px, 64vw, 214px);
+    --perspective: 620px;
+  }
+
+  .carousel-scene {
+    height: calc(var(--card-h) + 4.5rem);
+  }
+
+  .carousel-face {
+    padding: 0.95rem;
+  }
+
+  .carousel-title {
+    font-size: 1.28rem;
+  }
+
+  .carousel-summary {
+    -webkit-line-clamp: 3;
+    font-size: 0.84rem;
   }
 
   .site-footer {
