@@ -35,9 +35,12 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// Limited-color mosaic — face stays clear; cursor punches through elsewhere.
-const PIXEL_SIZE = 8;
-const FACE_CLEAR = { x: 0.63, y: 0.34, rx: 0.17, ry: 0.24 };
+// Mosaic grows coarser away from the face; face stays sharp.
+const FACE_CLEAR = { x: 0.58, y: 0.36, rx: 0.15, ry: 0.21 };
+const MOSAIC_LAYERS = [
+  { cell: 14, scale: 2.35 },
+  { cell: 9, scale: 1.55 },
+];
 const PALETTE = [
   [14, 12, 14],
   [32, 24, 26],
@@ -80,13 +83,15 @@ const pixelScratch = document.createElement("canvas");
 const pixelScratchCtx = pixelScratch.getContext("2d");
 const mosaicScratch = document.createElement("canvas");
 const mosaicScratchCtx = mosaicScratch.getContext("2d");
+const layerScratch = document.createElement("canvas");
+const layerScratchCtx = layerScratch.getContext("2d");
 
 function drawCoverImage(ctx, img, w, h) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * 1.04;
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * 1.06;
   const dw = img.naturalWidth * scale;
   const dh = img.naturalHeight * scale;
-  const dx = (w - dw) * 0.58;
-  const dy = (h - dh) * 0.22;
+  const dx = (w - dw) * 0.55;
+  const dy = (h - dh) * 0.2;
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
@@ -117,13 +122,14 @@ function quantizeToPalette(ctx, w, h) {
   ctx.putImageData(image, 0, 0);
 }
 
-function punchClearOval(ctx, x, y, rx, ry) {
+function punchClearOval(ctx, x, y, rx, ry, soft = 0.42) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(Math.max(1, rx), Math.max(1, ry));
-  const hole = ctx.createRadialGradient(0, 0, 0.28, 0, 0, 1);
+  const hole = ctx.createRadialGradient(0, 0, soft, 0, 0, 1);
   hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.62, "rgba(0,0,0,0.94)");
+  hole.addColorStop(0.55, "rgba(0,0,0,1)");
+  hole.addColorStop(0.78, "rgba(0,0,0,0.55)");
   hole.addColorStop(1, "rgba(0,0,0,0)");
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = hole;
@@ -132,6 +138,21 @@ function punchClearOval(ctx, x, y, rx, ry) {
   ctx.fill();
   ctx.restore();
   ctx.globalCompositeOperation = "source-over";
+}
+
+function fillMosaicLayer(ctx, cell, w, h) {
+  const pw = Math.max(1, Math.round(w / cell));
+  const ph = Math.max(1, Math.round(h / cell));
+  if (pixelScratch.width !== pw || pixelScratch.height !== ph) {
+    pixelScratch.width = pw;
+    pixelScratch.height = ph;
+  }
+  pixelScratchCtx.clearRect(0, 0, pw, ph);
+  pixelScratchCtx.imageSmoothingEnabled = true;
+  drawCoverImage(pixelScratchCtx, heroImg, pw, ph);
+  quantizeToPalette(pixelScratchCtx, pw, ph);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
 }
 
 function sizeHeroCanvas() {
@@ -153,7 +174,8 @@ function paintHeroPixels() {
   const w = heroCanvas.width;
   const h = heroCanvas.height;
   const amount = reduceMotion.matches ? 0 : heroPix.reveal;
-  const cell = PIXEL_SIZE;
+  const fx = FACE_CLEAR.x * w;
+  const fy = FACE_CLEAR.y * h;
 
   heroCtx.clearRect(0, 0, w, h);
 
@@ -161,39 +183,46 @@ function paintHeroPixels() {
   heroCtx.imageSmoothingEnabled = true;
   drawCoverImage(heroCtx, heroImg, w, h);
 
-  // 4-color pixel overlay.
-  const pw = Math.max(1, Math.round(w / cell));
-  const ph = Math.max(1, Math.round(h / cell));
-  if (pixelScratch.width !== pw || pixelScratch.height !== ph) {
-    pixelScratch.width = pw;
-    pixelScratch.height = ph;
-  }
-  pixelScratchCtx.clearRect(0, 0, pw, ph);
-  pixelScratchCtx.imageSmoothingEnabled = true;
-  drawCoverImage(pixelScratchCtx, heroImg, pw, ph);
-  quantizeToPalette(pixelScratchCtx, pw, ph);
-
   if (mosaicScratch.width !== w || mosaicScratch.height !== h) {
     mosaicScratch.width = w;
     mosaicScratch.height = h;
   }
-  mosaicScratchCtx.clearRect(0, 0, w, h);
-  mosaicScratchCtx.imageSmoothingEnabled = false;
-  mosaicScratchCtx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
+  if (layerScratch.width !== w || layerScratch.height !== h) {
+    layerScratch.width = w;
+    layerScratch.height = h;
+  }
 
-  // Keep the face clear at all times.
+  mosaicScratchCtx.clearRect(0, 0, w, h);
+
+  // Coarse → finer rings so pixels grow away from the face.
+  MOSAIC_LAYERS.forEach((layer, index) => {
+    layerScratchCtx.clearRect(0, 0, w, h);
+    fillMosaicLayer(layerScratchCtx, layer.cell, w, h);
+    punchClearOval(
+      layerScratchCtx,
+      fx,
+      fy,
+      FACE_CLEAR.rx * layer.scale * w,
+      FACE_CLEAR.ry * layer.scale * h,
+      index === 0 ? 0.5 : 0.38
+    );
+    mosaicScratchCtx.drawImage(layerScratch, 0, 0);
+  });
+
+  // Fully clear face window.
   punchClearOval(
     mosaicScratchCtx,
-    FACE_CLEAR.x * w,
-    FACE_CLEAR.y * h,
+    fx,
+    fy,
     FACE_CLEAR.rx * w,
-    FACE_CLEAR.ry * h
+    FACE_CLEAR.ry * h,
+    0.32
   );
 
   // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
     const radius = Math.hypot(w, h) * (0.14 + 0.2 * amount);
-    punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius);
+    punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius, 0.2);
   }
 
   heroCtx.drawImage(mosaicScratch, 0, 0);
