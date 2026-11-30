@@ -681,7 +681,7 @@ a:hover {
 }
 
 .carousel-card[data-dim="true"] .carousel-face {
-  filter: blur(1.2px) saturate(0.7);
+  filter: blur(0.4px) saturate(0.85);
 }
 
 .carousel-card[data-front="true"] .carousel-face {
@@ -1089,12 +1089,13 @@ body.drawer-open {
   }
 
   .carousel {
-    --card-w: clamp(168px, 64vw, 214px);
-    --perspective: 620px;
+    --card-w: clamp(168px, 62vw, 210px);
+    --perspective: 760px;
   }
 
   .carousel-scene {
-    height: calc(var(--card-h) + 4.5rem);
+    height: calc(var(--card-h) + 5.5rem);
+    overflow: visible;
   }
 
   .carousel-face {
