@@ -38,8 +38,8 @@ const heroCtx = heroCanvas?.getContext("2d");
 // Clear mask in source-photo pixels (1280×960) — face + hand only.
 const COVER = { zoom: 1.08, ax: 0.48, ay: 0.18 };
 const CLEAR_SRC = [
-  { x: 655, y: 330, rx: 195, ry: 230 }, // face / glasses
-  { x: 735, y: 490, rx: 175, ry: 200 }, // hand under chin
+  { x: 655, y: 335, rx: 235, ry: 270 }, // face / glasses
+  { x: 735, y: 490, rx: 210, ry: 235 }, // hand under chin
 ];
 const MOSAIC_LAYERS = [{ cell: 11, scale: 1 }];
 const PALETTE = [
