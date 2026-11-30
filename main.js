@@ -35,13 +35,13 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// Only face + hand stay sharp; everything else is mosaic.
+// Only the face + hand subject area stays sharp (matches the clear region in the hero).
 const CLEAR_ZONES = [
-  { x: 0.55, y: 0.33, rx: 0.145, ry: 0.19 }, // face / glasses
-  { x: 0.63, y: 0.48, rx: 0.13, ry: 0.15 }, // hand under chin
+  { x: 0.50, y: 0.36, rx: 0.17, ry: 0.22 }, // face / glasses / hair frame
+  { x: 0.57, y: 0.52, rx: 0.15, ry: 0.17 }, // hand under chin
 ];
 const FACE_CLEAR = CLEAR_ZONES[0];
-const MOSAIC_LAYERS = [{ cell: 12, scale: 1 }];
+const MOSAIC_LAYERS = [{ cell: 11, scale: 1 }];
 const PALETTE = [
   [14, 12, 14],
   [32, 24, 26],
@@ -88,11 +88,12 @@ const layerScratch = document.createElement("canvas");
 const layerScratchCtx = layerScratch.getContext("2d");
 
 function drawCoverImage(ctx, img, w, h) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * 1.06;
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * 1.08;
   const dw = img.naturalWidth * scale;
   const dh = img.naturalHeight * scale;
-  const dx = (w - dw) * 0.55;
-  const dy = (h - dh) * 0.2;
+  // Bias so the face lands near the clear-zone center.
+  const dx = (w - dw) * 0.48;
+  const dy = (h - dh) * 0.18;
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
@@ -123,14 +124,14 @@ function quantizeToPalette(ctx, w, h) {
   ctx.putImageData(image, 0, 0);
 }
 
-function punchClearOval(ctx, x, y, rx, ry, soft = 0.55) {
+function punchClearOval(ctx, x, y, rx, ry, soft = 0.62) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(Math.max(1, rx), Math.max(1, ry));
   const hole = ctx.createRadialGradient(0, 0, soft, 0, 0, 1);
   hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.72, "rgba(0,0,0,1)");
-  hole.addColorStop(0.9, "rgba(0,0,0,0.45)");
+  hole.addColorStop(0.78, "rgba(0,0,0,1)");
+  hole.addColorStop(0.92, "rgba(0,0,0,0.5)");
   hole.addColorStop(1, "rgba(0,0,0,0)");
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = hole;
@@ -143,7 +144,7 @@ function punchClearOval(ctx, x, y, rx, ry, soft = 0.55) {
 
 function punchSubjectClear(ctx, w, h) {
   CLEAR_ZONES.forEach((zone) => {
-    punchClearOval(ctx, zone.x * w, zone.y * h, zone.rx * w, zone.ry * h, 0.58);
+    punchClearOval(ctx, zone.x * w, zone.y * h, zone.rx * w, zone.ry * h, 0.64);
   });
 }
 
