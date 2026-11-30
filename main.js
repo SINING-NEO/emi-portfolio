@@ -34,6 +34,12 @@ const portrait = document.querySelector("[data-portrait]");
 const portraitShine = document.querySelector("[data-portrait-shine]");
 const portraitStage = document.querySelector("[data-portrait-stage]");
 const portraitImg = document.querySelector("[data-portrait-img]");
+const portraitCanvas = document.querySelector("[data-portrait-canvas]");
+const portraitCtx = portraitCanvas?.getContext("2d");
+
+const PIXEL_BASE = 18;
+const PIXEL_MIN = 1;
+const REVEAL_MAX = 0.34;
 
 const portraitState = {
   rx: 0,
@@ -48,9 +54,22 @@ const portraitState = {
   py: 0,
   tpx: 0,
   tpy: 0,
+  cx: 0.5,
+  cy: 0.38,
+  tcx: 0.5,
+  tcy: 0.38,
+  reveal: 0,
+  treveal: 0,
   active: false,
+  ready: false,
   raf: 0,
+  paint: 0,
 };
+
+const pixelScratch = document.createElement("canvas");
+const pixelScratchCtx = pixelScratch.getContext("2d");
+const revealScratch = document.createElement("canvas");
+const revealScratchCtx = revealScratch.getContext("2d");
 
 function setPortraitVars() {
   if (!portrait) return;
@@ -60,10 +79,101 @@ function setPortraitVars() {
     portraitShine.style.setProperty("--mx", `${portraitState.smx.toFixed(1)}%`);
     portraitShine.style.setProperty("--my", `${portraitState.smy.toFixed(1)}%`);
   }
-  if (portraitImg) {
-    portraitImg.style.setProperty("--px", `${portraitState.px.toFixed(2)}%`);
-    portraitImg.style.setProperty("--py", `${portraitState.py.toFixed(2)}%`);
+  if (portraitCanvas) {
+    portraitCanvas.style.setProperty("--px", `${portraitState.px.toFixed(2)}%`);
+    portraitCanvas.style.setProperty("--py", `${portraitState.py.toFixed(2)}%`);
   }
+}
+
+function sizePortraitCanvas() {
+  if (!portraitCanvas || !portraitCtx || !portraitStage) return;
+  const rect = portraitStage.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(rect.width * dpr));
+  const h = Math.max(1, Math.round(rect.height * dpr));
+  if (portraitCanvas.width !== w || portraitCanvas.height !== h) {
+    portraitCanvas.width = w;
+    portraitCanvas.height = h;
+  }
+  paintPortraitPixels();
+}
+
+function drawCoverImage(ctx, img, w, h) {
+  const ir = img.naturalWidth / img.naturalHeight;
+  const cr = w / h;
+  let dw;
+  let dh;
+  let dx;
+  let dy;
+  if (ir > cr) {
+    dh = h;
+    dw = h * ir;
+    dx = (w - dw) / 2;
+    dy = 0;
+  } else {
+    dw = w;
+    dh = w / ir;
+    dx = 0;
+    dy = h * -0.08;
+  }
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+function paintPortraitPixels() {
+  if (!portraitCtx || !portraitCanvas || !portraitImg?.naturalWidth) return;
+
+  const w = portraitCanvas.width;
+  const h = portraitCanvas.height;
+  const amount = reduceMotion.matches ? 0 : portraitState.reveal;
+  const cell = Math.max(
+    PIXEL_MIN,
+    Math.round(PIXEL_BASE - (PIXEL_BASE - 6) * Math.min(1, amount * 0.4))
+  );
+
+  portraitCtx.clearRect(0, 0, w, h);
+
+  // Pixelated base layer.
+  const pw = Math.max(1, Math.round(w / cell));
+  const ph = Math.max(1, Math.round(h / cell));
+  if (pixelScratch.width !== pw || pixelScratch.height !== ph) {
+    pixelScratch.width = pw;
+    pixelScratch.height = ph;
+  }
+  pixelScratchCtx.clearRect(0, 0, pw, ph);
+  pixelScratchCtx.imageSmoothingEnabled = true;
+  drawCoverImage(pixelScratchCtx, portraitImg, pw, ph);
+
+  portraitCtx.imageSmoothingEnabled = false;
+  portraitCtx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
+
+  // Soft clear circle that follows the cursor.
+  if (amount > 0.01) {
+    const radius = Math.hypot(w, h) * (0.16 + 0.2 * amount);
+    const gx = portraitState.cx * w;
+    const gy = portraitState.cy * h;
+
+    if (revealScratch.width !== w || revealScratch.height !== h) {
+      revealScratch.width = w;
+      revealScratch.height = h;
+    }
+    revealScratchCtx.clearRect(0, 0, w, h);
+    revealScratchCtx.imageSmoothingEnabled = true;
+    drawCoverImage(revealScratchCtx, portraitImg, w, h);
+
+    const mask = revealScratchCtx.createRadialGradient(gx, gy, radius * 0.2, gx, gy, radius);
+    mask.addColorStop(0, "rgba(0,0,0,1)");
+    mask.addColorStop(0.55, "rgba(0,0,0,0.85)");
+    mask.addColorStop(1, "rgba(0,0,0,0)");
+    revealScratchCtx.globalCompositeOperation = "destination-in";
+    revealScratchCtx.fillStyle = mask;
+    revealScratchCtx.fillRect(0, 0, w, h);
+    revealScratchCtx.globalCompositeOperation = "source-over";
+
+    portraitCtx.imageSmoothingEnabled = true;
+    portraitCtx.drawImage(revealScratch, 0, 0);
+  }
+
+  portraitState.ready = true;
 }
 
 function tickPortrait() {
@@ -73,7 +183,11 @@ function tickPortrait() {
   portraitState.smy += (portraitState.my - portraitState.smy) * 0.12;
   portraitState.px += (portraitState.tpx - portraitState.px) * 0.1;
   portraitState.py += (portraitState.tpy - portraitState.py) * 0.1;
+  portraitState.cx += (portraitState.tcx - portraitState.cx) * 0.18;
+  portraitState.cy += (portraitState.tcy - portraitState.cy) * 0.18;
+  portraitState.reveal += (portraitState.treveal - portraitState.reveal) * 0.16;
   setPortraitVars();
+  paintPortraitPixels();
 
   const settling =
     Math.abs(portraitState.tx - portraitState.rx) < 0.05 &&
@@ -81,7 +195,10 @@ function tickPortrait() {
     Math.abs(portraitState.mx - portraitState.smx) < 0.2 &&
     Math.abs(portraitState.my - portraitState.smy) < 0.2 &&
     Math.abs(portraitState.tpx - portraitState.px) < 0.05 &&
-    Math.abs(portraitState.tpy - portraitState.py) < 0.05;
+    Math.abs(portraitState.tpy - portraitState.py) < 0.05 &&
+    Math.abs(portraitState.tcx - portraitState.cx) < 0.002 &&
+    Math.abs(portraitState.tcy - portraitState.cy) < 0.002 &&
+    Math.abs(portraitState.treveal - portraitState.reveal) < 0.01;
 
   if (settling && !portraitState.active) {
     portraitState.raf = 0;
@@ -97,18 +214,24 @@ function kickPortrait() {
 }
 
 function tiltPortraitFromPoint(clientX, clientY) {
-  if (!portraitStage || reduceMotion.matches) return;
+  if (!portraitStage) return;
   const rect = portraitStage.getBoundingClientRect();
   const x = (clientX - rect.left) / rect.width;
   const y = (clientY - rect.top) / rect.height;
   const nx = Math.min(1, Math.max(0, x));
   const ny = Math.min(1, Math.max(0, y));
-  portraitState.ty = (nx - 0.5) * 22;
-  portraitState.tx = (0.5 - ny) * 14;
+  portraitState.tcx = nx;
+  portraitState.tcy = ny;
+  portraitState.treveal = reduceMotion.matches ? 0 : 1;
   portraitState.mx = nx * 100;
   portraitState.my = ny * 100;
-  portraitState.tpx = (0.5 - nx) * 4.5;
-  portraitState.tpy = (0.5 - ny) * 3.2;
+
+  if (!reduceMotion.matches) {
+    portraitState.ty = (nx - 0.5) * 22;
+    portraitState.tx = (0.5 - ny) * 14;
+    portraitState.tpx = (0.5 - nx) * 4.5;
+    portraitState.tpy = (0.5 - ny) * 3.2;
+  }
   kickPortrait();
 }
 
@@ -120,11 +243,26 @@ function resetPortraitTilt() {
   portraitState.my = 28;
   portraitState.tpx = 0;
   portraitState.tpy = 0;
+  portraitState.treveal = 0;
+  portraitState.tcx = 0.5;
+  portraitState.tcy = 0.38;
   portrait?.classList.remove("is-tilting");
   kickPortrait();
 }
 
-if (portrait && portraitStage) {
+if (portrait && portraitStage && portraitCanvas && portraitImg) {
+  const bootPixels = () => {
+    sizePortraitCanvas();
+    paintPortraitPixels();
+  };
+
+  if (portraitImg.complete && portraitImg.naturalWidth) bootPixels();
+  else portraitImg.addEventListener("load", bootPixels, { once: true });
+
+  window.addEventListener("resize", () => {
+    sizePortraitCanvas();
+  });
+
   portraitStage.addEventListener("pointerenter", () => {
     portraitState.active = true;
     portrait.classList.add("is-tilting");
