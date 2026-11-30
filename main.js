@@ -35,12 +35,12 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// Only the face + hand subject area stays sharp (matches the clear region in the hero).
-const CLEAR_ZONES = [
-  { x: 0.50, y: 0.36, rx: 0.17, ry: 0.22 }, // face / glasses / hair frame
-  { x: 0.57, y: 0.52, rx: 0.15, ry: 0.17 }, // hand under chin
+// Clear mask in source-photo pixels (1280×960) — face + hand only.
+const COVER = { zoom: 1.08, ax: 0.48, ay: 0.18 };
+const CLEAR_SRC = [
+  { x: 655, y: 330, rx: 195, ry: 230 }, // face / glasses
+  { x: 735, y: 490, rx: 175, ry: 200 }, // hand under chin
 ];
-const FACE_CLEAR = CLEAR_ZONES[0];
 const MOSAIC_LAYERS = [{ cell: 11, scale: 1 }];
 const PALETTE = [
   [14, 12, 14],
@@ -70,10 +70,10 @@ const PALETTE = [
 ];
 
 const heroPix = {
-  cx: FACE_CLEAR.x,
-  cy: FACE_CLEAR.y,
-  tcx: FACE_CLEAR.x,
-  tcy: FACE_CLEAR.y,
+  cx: 0.52,
+  cy: 0.4,
+  tcx: 0.52,
+  tcy: 0.4,
   reveal: 0,
   treveal: 0,
   active: false,
@@ -87,14 +87,26 @@ const mosaicScratchCtx = mosaicScratch.getContext("2d");
 const layerScratch = document.createElement("canvas");
 const layerScratchCtx = layerScratch.getContext("2d");
 
-function drawCoverImage(ctx, img, w, h) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * 1.08;
+function getCoverLayout(w, h, img) {
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * COVER.zoom;
   const dw = img.naturalWidth * scale;
   const dh = img.naturalHeight * scale;
-  // Bias so the face lands near the clear-zone center.
-  const dx = (w - dw) * 0.48;
-  const dy = (h - dh) * 0.18;
+  const dx = (w - dw) * COVER.ax;
+  const dy = (h - dh) * COVER.ay;
+  return { scale, dw, dh, dx, dy };
+}
+
+function drawCoverImage(ctx, img, w, h) {
+  const { dw, dh, dx, dy } = getCoverLayout(w, h, img);
   ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+function syncHeroPixToFace(w, h) {
+  if (!heroImg?.naturalWidth) return;
+  const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
+  const face = CLEAR_SRC[0];
+  heroPix.cx = heroPix.tcx = (dx + face.x * scale) / w;
+  heroPix.cy = heroPix.tcy = (dy + face.y * scale) / h;
 }
 
 function quantizeToPalette(ctx, w, h) {
@@ -124,17 +136,18 @@ function quantizeToPalette(ctx, w, h) {
   ctx.putImageData(image, 0, 0);
 }
 
-function punchClearOval(ctx, x, y, rx, ry, soft = 0.22) {
+function punchClearOval(ctx, x, y, rx, ry) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(Math.max(1, rx), Math.max(1, ry));
-  // Long soft falloff so clear ↔ mosaic blends smoothly.
-  const hole = ctx.createRadialGradient(0, 0, soft, 0, 0, 1);
+  // Wide soft feather — clear core, then gradual blend into mosaic.
+  const hole = ctx.createRadialGradient(0, 0, 0.12, 0, 0, 1);
   hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.28, "rgba(0,0,0,1)");
-  hole.addColorStop(0.48, "rgba(0,0,0,0.82)");
-  hole.addColorStop(0.68, "rgba(0,0,0,0.48)");
-  hole.addColorStop(0.84, "rgba(0,0,0,0.18)");
+  hole.addColorStop(0.22, "rgba(0,0,0,1)");
+  hole.addColorStop(0.4, "rgba(0,0,0,0.88)");
+  hole.addColorStop(0.58, "rgba(0,0,0,0.58)");
+  hole.addColorStop(0.76, "rgba(0,0,0,0.28)");
+  hole.addColorStop(0.9, "rgba(0,0,0,0.08)");
   hole.addColorStop(1, "rgba(0,0,0,0)");
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = hole;
@@ -146,15 +159,15 @@ function punchClearOval(ctx, x, y, rx, ry, soft = 0.22) {
 }
 
 function punchSubjectClear(ctx, w, h) {
-  CLEAR_ZONES.forEach((zone) => {
-    // Slightly larger ovals give the feather more room to soften.
+  if (!heroImg?.naturalWidth) return;
+  const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
+  CLEAR_SRC.forEach((zone) => {
     punchClearOval(
       ctx,
-      zone.x * w,
-      zone.y * h,
-      zone.rx * 1.18 * w,
-      zone.ry * 1.18 * h,
-      0.2
+      dx + zone.x * scale,
+      dy + zone.y * scale,
+      zone.rx * scale * 1.12,
+      zone.ry * scale * 1.12
     );
   });
 }
@@ -193,6 +206,7 @@ function paintHeroPixels() {
   const w = heroCanvas.width;
   const h = heroCanvas.height;
   const amount = reduceMotion.matches ? 0 : heroPix.reveal;
+  syncHeroPixToFace(w, h);
 
   heroCtx.clearRect(0, 0, w, h);
 
@@ -222,7 +236,7 @@ function paintHeroPixels() {
   // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
     const radius = Math.hypot(w, h) * (0.14 + 0.2 * amount);
-    punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius, 0.2);
+    punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius);
   }
 
   heroCtx.drawImage(mosaicScratch, 0, 0);
@@ -264,8 +278,11 @@ function moveHeroPixels(clientX, clientY) {
 function resetHeroPixels() {
   heroPix.active = false;
   heroPix.treveal = 0;
-  heroPix.tcx = FACE_CLEAR.x;
-  heroPix.tcy = FACE_CLEAR.y;
+  if (heroCanvas?.width) syncHeroPixToFace(heroCanvas.width, heroCanvas.height);
+  else {
+    heroPix.tcx = 0.52;
+    heroPix.tcy = 0.4;
+  }
   kickHeroPixels();
 }
 
