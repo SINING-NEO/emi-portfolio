@@ -30,6 +30,143 @@ const AUTO_MS = 4200;
 const FACE_K = 0.45;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
+const portrait = document.querySelector("[data-portrait]");
+const portraitShine = document.querySelector("[data-portrait-shine]");
+const portraitStage = document.querySelector("[data-portrait-stage]");
+const portraitImg = document.querySelector("[data-portrait-img]");
+
+const portraitState = {
+  rx: 0,
+  ry: 0,
+  tx: 0,
+  ty: 0,
+  mx: 50,
+  my: 30,
+  smx: 50,
+  smy: 30,
+  px: 0,
+  py: 0,
+  tpx: 0,
+  tpy: 0,
+  active: false,
+  raf: 0,
+};
+
+function setPortraitVars() {
+  if (!portrait) return;
+  portrait.style.setProperty("--rx", `${portraitState.rx.toFixed(2)}deg`);
+  portrait.style.setProperty("--ry", `${portraitState.ry.toFixed(2)}deg`);
+  if (portraitShine) {
+    portraitShine.style.setProperty("--mx", `${portraitState.smx.toFixed(1)}%`);
+    portraitShine.style.setProperty("--my", `${portraitState.smy.toFixed(1)}%`);
+  }
+  if (portraitImg) {
+    portraitImg.style.setProperty("--px", `${portraitState.px.toFixed(2)}%`);
+    portraitImg.style.setProperty("--py", `${portraitState.py.toFixed(2)}%`);
+  }
+}
+
+function tickPortrait() {
+  portraitState.rx += (portraitState.tx - portraitState.rx) * 0.14;
+  portraitState.ry += (portraitState.ty - portraitState.ry) * 0.14;
+  portraitState.smx += (portraitState.mx - portraitState.smx) * 0.12;
+  portraitState.smy += (portraitState.my - portraitState.smy) * 0.12;
+  portraitState.px += (portraitState.tpx - portraitState.px) * 0.1;
+  portraitState.py += (portraitState.tpy - portraitState.py) * 0.1;
+  setPortraitVars();
+
+  const settling =
+    Math.abs(portraitState.tx - portraitState.rx) < 0.05 &&
+    Math.abs(portraitState.ty - portraitState.ry) < 0.05 &&
+    Math.abs(portraitState.mx - portraitState.smx) < 0.2 &&
+    Math.abs(portraitState.my - portraitState.smy) < 0.2 &&
+    Math.abs(portraitState.tpx - portraitState.px) < 0.05 &&
+    Math.abs(portraitState.tpy - portraitState.py) < 0.05;
+
+  if (settling && !portraitState.active) {
+    portraitState.raf = 0;
+    return;
+  }
+
+  portraitState.raf = requestAnimationFrame(tickPortrait);
+}
+
+function kickPortrait() {
+  if (!portrait || portraitState.raf) return;
+  portraitState.raf = requestAnimationFrame(tickPortrait);
+}
+
+function tiltPortraitFromPoint(clientX, clientY) {
+  if (!portraitStage || reduceMotion.matches) return;
+  const rect = portraitStage.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width;
+  const y = (clientY - rect.top) / rect.height;
+  const nx = Math.min(1, Math.max(0, x));
+  const ny = Math.min(1, Math.max(0, y));
+  portraitState.ty = (nx - 0.5) * 22;
+  portraitState.tx = (0.5 - ny) * 14;
+  portraitState.mx = nx * 100;
+  portraitState.my = ny * 100;
+  portraitState.tpx = (0.5 - nx) * 4.5;
+  portraitState.tpy = (0.5 - ny) * 3.2;
+  kickPortrait();
+}
+
+function resetPortraitTilt() {
+  portraitState.active = false;
+  portraitState.tx = 0;
+  portraitState.ty = 0;
+  portraitState.mx = 50;
+  portraitState.my = 28;
+  portraitState.tpx = 0;
+  portraitState.tpy = 0;
+  portrait?.classList.remove("is-tilting");
+  kickPortrait();
+}
+
+if (portrait && portraitStage) {
+  portraitStage.addEventListener("pointerenter", () => {
+    portraitState.active = true;
+    portrait.classList.add("is-tilting");
+  });
+
+  portraitStage.addEventListener("pointermove", (event) => {
+    portraitState.active = true;
+    portrait.classList.add("is-tilting");
+    tiltPortraitFromPoint(event.clientX, event.clientY);
+  });
+
+  portraitStage.addEventListener("pointerleave", resetPortraitTilt);
+
+  portrait.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    portrait.setPointerCapture(event.pointerId);
+    portraitState.active = true;
+    portrait.classList.add("is-tilting");
+    tiltPortraitFromPoint(event.clientX, event.clientY);
+  });
+
+  portrait.addEventListener("pointerup", resetPortraitTilt);
+  portrait.addEventListener("pointercancel", resetPortraitTilt);
+
+  if (!reduceMotion.matches) {
+    const idleFloat = (time) => {
+      if (!portraitState.active) {
+        const t = time * 0.001;
+        portraitState.tx = Math.sin(t * 0.7) * 3.6;
+        portraitState.ty = Math.cos(t * 0.55) * 5.2;
+        portraitState.mx = 50 + Math.sin(t * 0.4) * 14;
+        portraitState.my = 28 + Math.cos(t * 0.35) * 10;
+        portraitState.tpx = Math.sin(t * 0.45) * 1.2;
+        portraitState.tpy = Math.cos(t * 0.38) * 0.9;
+        kickPortrait();
+      }
+      requestAnimationFrame(idleFloat);
+    };
+    requestAnimationFrame(idleFloat);
+  }
+}
+
 const carousel = {
   items: [],
   cards: [],
