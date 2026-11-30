@@ -35,8 +35,14 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// Fine mosaic — tight cells, not chunky blocks.
-const PIXEL_SIZE = 5;
+// 4-color mosaic — cursor punches through to the real photo.
+const PIXEL_SIZE = 8;
+const PALETTE = [
+  [22, 16, 18],
+  [102, 64, 52],
+  [176, 128, 108],
+  [236, 214, 200],
+];
 
 const heroPix = {
   cx: 0.62,
@@ -51,8 +57,8 @@ const heroPix = {
 
 const pixelScratch = document.createElement("canvas");
 const pixelScratchCtx = pixelScratch.getContext("2d");
-const revealScratch = document.createElement("canvas");
-const revealScratchCtx = revealScratch.getContext("2d");
+const mosaicScratch = document.createElement("canvas");
+const mosaicScratchCtx = mosaicScratch.getContext("2d");
 
 function drawCoverImage(ctx, img, w, h) {
   const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * 1.04;
@@ -61,6 +67,33 @@ function drawCoverImage(ctx, img, w, h) {
   const dx = (w - dw) * 0.58;
   const dy = (h - dh) * 0.22;
   ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+function quantizeToFourColors(ctx, w, h) {
+  const image = ctx.getImageData(0, 0, w, h);
+  const data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    let best = 0;
+    let bestDist = Infinity;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    for (let p = 0; p < PALETTE.length; p += 1) {
+      const pr = PALETTE[p][0];
+      const pg = PALETTE[p][1];
+      const pb = PALETTE[p][2];
+      const dist = (r - pr) * (r - pr) + (g - pg) * (g - pg) + (b - pb) * (b - pb);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = p;
+      }
+    }
+    data[i] = PALETTE[best][0];
+    data[i + 1] = PALETTE[best][1];
+    data[i + 2] = PALETTE[best][2];
+    data[i + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
 function sizeHeroCanvas() {
@@ -86,6 +119,11 @@ function paintHeroPixels() {
 
   heroCtx.clearRect(0, 0, w, h);
 
+  // Real photo underneath.
+  heroCtx.imageSmoothingEnabled = true;
+  drawCoverImage(heroCtx, heroImg, w, h);
+
+  // 4-color pixel overlay.
   const pw = Math.max(1, Math.round(w / cell));
   const ph = Math.max(1, Math.round(h / cell));
   if (pixelScratch.width !== pw || pixelScratch.height !== ph) {
@@ -95,35 +133,32 @@ function paintHeroPixels() {
   pixelScratchCtx.clearRect(0, 0, pw, ph);
   pixelScratchCtx.imageSmoothingEnabled = true;
   drawCoverImage(pixelScratchCtx, heroImg, pw, ph);
+  quantizeToFourColors(pixelScratchCtx, pw, ph);
 
-  heroCtx.imageSmoothingEnabled = false;
-  heroCtx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
+  if (mosaicScratch.width !== w || mosaicScratch.height !== h) {
+    mosaicScratch.width = w;
+    mosaicScratch.height = h;
+  }
+  mosaicScratchCtx.clearRect(0, 0, w, h);
+  mosaicScratchCtx.imageSmoothingEnabled = false;
+  mosaicScratchCtx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
 
+  // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
-    const radius = Math.hypot(w, h) * (0.12 + 0.18 * amount);
+    const radius = Math.hypot(w, h) * (0.14 + 0.2 * amount);
     const gx = heroPix.cx * w;
     const gy = heroPix.cy * h;
-
-    if (revealScratch.width !== w || revealScratch.height !== h) {
-      revealScratch.width = w;
-      revealScratch.height = h;
-    }
-    revealScratchCtx.clearRect(0, 0, w, h);
-    revealScratchCtx.imageSmoothingEnabled = true;
-    drawCoverImage(revealScratchCtx, heroImg, w, h);
-
-    const mask = revealScratchCtx.createRadialGradient(gx, gy, radius * 0.15, gx, gy, radius);
-    mask.addColorStop(0, "rgba(0,0,0,1)");
-    mask.addColorStop(0.6, "rgba(0,0,0,0.9)");
-    mask.addColorStop(1, "rgba(0,0,0,0)");
-    revealScratchCtx.globalCompositeOperation = "destination-in";
-    revealScratchCtx.fillStyle = mask;
-    revealScratchCtx.fillRect(0, 0, w, h);
-    revealScratchCtx.globalCompositeOperation = "source-over";
-
-    heroCtx.imageSmoothingEnabled = true;
-    heroCtx.drawImage(revealScratch, 0, 0);
+    const hole = mosaicScratchCtx.createRadialGradient(gx, gy, radius * 0.12, gx, gy, radius);
+    hole.addColorStop(0, "rgba(0,0,0,1)");
+    hole.addColorStop(0.55, "rgba(0,0,0,0.92)");
+    hole.addColorStop(1, "rgba(0,0,0,0)");
+    mosaicScratchCtx.globalCompositeOperation = "destination-out";
+    mosaicScratchCtx.fillStyle = hole;
+    mosaicScratchCtx.fillRect(0, 0, w, h);
+    mosaicScratchCtx.globalCompositeOperation = "source-over";
   }
+
+  heroCtx.drawImage(mosaicScratch, 0, 0);
 }
 
 function tickHeroPixels() {

@@ -222,8 +222,8 @@ a:hover {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(11, 11, 11, 0.78) 0%, rgba(11, 11, 11, 0.34) 36%, rgba(11, 11, 11, 0.12) 62%, rgba(11, 11, 11, 0.32) 100%),
-    linear-gradient(180deg, rgba(11, 11, 11, 0.22) 0%, transparent 34%, rgba(11, 11, 11, 0.7) 100%);
+    linear-gradient(90deg, rgba(11, 11, 11, 0.72) 0%, rgba(11, 11, 11, 0.28) 34%, rgba(11, 11, 11, 0.08) 60%, rgba(11, 11, 11, 0.26) 100%),
+    linear-gradient(180deg, rgba(11, 11, 11, 0.18) 0%, transparent 36%, rgba(11, 11, 11, 0.68) 100%);
   pointer-events: none;
 }
 
