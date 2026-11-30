@@ -314,7 +314,8 @@ function layoutCarousel() {
 function renderCarousel() {
   const { angle, step, R, cards } = carousel;
   const small = window.innerWidth < 760;
-  const tiltX = small ? 7 : 12;
+  // Negative X tilt = camera looking down from above.
+  const tiltX = small ? -8 : -14;
   ring.style.transform = `rotateX(${tiltX}deg) translateZ(${-R}px) rotateY(${-angle}deg)`;
 
   let front = 0;

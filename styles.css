@@ -614,7 +614,7 @@ a:hover {
   place-items: center;
   height: calc(var(--card-h) + 7rem);
   perspective: var(--perspective);
-  perspective-origin: 50% 45%;
+  perspective-origin: 50% 28%;
   overflow: clip;
   touch-action: pan-y;
   cursor: grab;
