@@ -35,8 +35,9 @@ const heroImg = document.querySelector("[data-hero-img]");
 const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
-// Limited-color mosaic — cursor punches through to the real photo.
+// Limited-color mosaic — face stays clear; cursor punches through elsewhere.
 const PIXEL_SIZE = 8;
+const FACE_CLEAR = { x: 0.63, y: 0.34, rx: 0.17, ry: 0.24 };
 const PALETTE = [
   [14, 12, 14],
   [32, 24, 26],
@@ -65,10 +66,10 @@ const PALETTE = [
 ];
 
 const heroPix = {
-  cx: 0.62,
-  cy: 0.42,
-  tcx: 0.62,
-  tcy: 0.42,
+  cx: FACE_CLEAR.x,
+  cy: FACE_CLEAR.y,
+  tcx: FACE_CLEAR.x,
+  tcy: FACE_CLEAR.y,
   reveal: 0,
   treveal: 0,
   active: false,
@@ -114,6 +115,23 @@ function quantizeToPalette(ctx, w, h) {
     data[i + 3] = 255;
   }
   ctx.putImageData(image, 0, 0);
+}
+
+function punchClearOval(ctx, x, y, rx, ry) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(Math.max(1, rx), Math.max(1, ry));
+  const hole = ctx.createRadialGradient(0, 0, 0.28, 0, 0, 1);
+  hole.addColorStop(0, "rgba(0,0,0,1)");
+  hole.addColorStop(0.62, "rgba(0,0,0,0.94)");
+  hole.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = hole;
+  ctx.beginPath();
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.globalCompositeOperation = "source-over";
 }
 
 function sizeHeroCanvas() {
@@ -163,19 +181,19 @@ function paintHeroPixels() {
   mosaicScratchCtx.imageSmoothingEnabled = false;
   mosaicScratchCtx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
 
+  // Keep the face clear at all times.
+  punchClearOval(
+    mosaicScratchCtx,
+    FACE_CLEAR.x * w,
+    FACE_CLEAR.y * h,
+    FACE_CLEAR.rx * w,
+    FACE_CLEAR.ry * h
+  );
+
   // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
     const radius = Math.hypot(w, h) * (0.14 + 0.2 * amount);
-    const gx = heroPix.cx * w;
-    const gy = heroPix.cy * h;
-    const hole = mosaicScratchCtx.createRadialGradient(gx, gy, radius * 0.12, gx, gy, radius);
-    hole.addColorStop(0, "rgba(0,0,0,1)");
-    hole.addColorStop(0.55, "rgba(0,0,0,0.92)");
-    hole.addColorStop(1, "rgba(0,0,0,0)");
-    mosaicScratchCtx.globalCompositeOperation = "destination-out";
-    mosaicScratchCtx.fillStyle = hole;
-    mosaicScratchCtx.fillRect(0, 0, w, h);
-    mosaicScratchCtx.globalCompositeOperation = "source-over";
+    punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius);
   }
 
   heroCtx.drawImage(mosaicScratch, 0, 0);
@@ -217,6 +235,8 @@ function moveHeroPixels(clientX, clientY) {
 function resetHeroPixels() {
   heroPix.active = false;
   heroPix.treveal = 0;
+  heroPix.tcx = FACE_CLEAR.x;
+  heroPix.tcy = FACE_CLEAR.y;
   kickHeroPixels();
 }
 
