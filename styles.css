@@ -369,64 +369,213 @@ a:hover {
   background: rgba(242, 184, 214, 0.08);
 }
 
-.project-grid {
+.carousel {
+  --card-w: clamp(200px, 54vw, 280px);
+  --card-h: calc(var(--card-w) * 1.28);
+  --perspective: 900px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
+  margin-top: 0.4rem;
 }
 
-.project-card {
+.carousel-scene {
+  position: relative;
   display: grid;
-  gap: 0.7rem;
-  align-content: start;
-  width: 100%;
-  text-align: left;
-  padding: 1.25rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.02);
+  place-items: center;
+  height: calc(var(--card-h) + 7rem);
+  perspective: var(--perspective);
+  perspective-origin: 50% 45%;
+  overflow: clip;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.carousel-scene.is-dragging {
+  cursor: grabbing;
+}
+
+.carousel-ring {
+  --radius: 360px;
+  --step: 40deg;
+  position: relative;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--radius) * -1));
+  will-change: transform;
+}
+
+.carousel-card {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
+  text-align: left;
+  cursor: inherit;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--i) * var(--step))) translateZ(var(--radius));
+  -webkit-tap-highlight-color: transparent;
+}
+
+.carousel-card[data-front="true"] {
   cursor: pointer;
-  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
 }
 
-.project-card:hover {
-  border-color: rgba(242, 184, 214, 0.4);
-  background: rgba(242, 184, 214, 0.04);
-  transform: translateY(-2px);
+.carousel-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.1rem;
+  border-radius: 1.1rem;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(160deg, rgba(242, 184, 214, 0.12), transparent 42%),
+    #141218;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(var(--face, 0deg));
+  opacity: var(--o, 1);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-.project-card h3 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 1.45rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
+.carousel-card[data-front="true"] .carousel-face {
+  border-color: rgba(242, 184, 214, 0.55);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(242, 184, 214, 0.12);
 }
 
-.project-card p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.95rem;
+.carousel-card:focus-visible {
+  outline: none;
 }
 
-.project-top {
+.carousel-card:focus-visible .carousel-face {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.carousel-top {
   display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.6rem;
   align-items: start;
 }
 
-.project-stat {
+.carousel-meta {
+  margin: 0;
+  color: var(--dim);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.carousel-stat {
   text-align: right;
   white-space: nowrap;
 }
 
-.project-stat strong {
+.carousel-stat strong {
   display: block;
   color: var(--accent);
-  font-size: 1rem;
+  font-size: 0.95rem;
+}
+
+.carousel-stat span {
+  color: var(--dim);
+  font-size: 0.72rem;
+}
+
+.carousel-title {
+  margin: 0.15rem 0 0;
+  font-family: var(--serif);
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.carousel-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.carousel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: auto;
+}
+
+.carousel-tools span {
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.carousel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.carousel-status {
+  margin: 0;
+  min-width: 4.5ch;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.carousel-btn {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border: 1px solid rgba(242, 184, 214, 0.45);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.carousel-btn:hover:not(:disabled) {
+  background: var(--accent);
+  color: #1a1016;
+}
+
+.carousel-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.carousel-hint,
+.carousel-empty {
+  margin: 0;
+  text-align: center;
+  color: var(--dim);
+  font-size: 0.82rem;
+}
+
+.carousel-empty {
+  padding: 2rem 0;
 }
 
 .path-grid {
@@ -621,8 +770,7 @@ body.drawer-open {
 @media (max-width: 980px) {
   .hero,
   .about-grid,
-  .path-grid,
-  .project-grid {
+  .path-grid {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -666,13 +814,16 @@ body.drawer-open {
   .hero,
   .about-grid,
   .path-grid,
-  .project-grid,
   .contact-list li {
     grid-template-columns: 1fr;
   }
 
   .hero h1 {
     font-size: clamp(3.6rem, 18vw, 5rem);
+  }
+
+  .carousel {
+    --perspective: 900px;
   }
 
   .site-footer {
@@ -683,7 +834,7 @@ body.drawer-open {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .btn,
-  .project-card,
+  .carousel-face,
   .drawer-panel {
     transition: none;
     animation: none;

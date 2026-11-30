@@ -2,7 +2,6 @@ const header = document.querySelector("[data-header]");
 const toggle = document.querySelector(".nav-toggle");
 const nav = document.querySelector("[data-nav]");
 const filtersEl = document.querySelector("[data-filters]");
-const projectsEl = document.querySelector("[data-projects]");
 const drawer = document.querySelector("[data-drawer]");
 const drawerType = document.querySelector("[data-drawer-type]");
 const drawerTitle = document.querySelector("[data-drawer-title]");
@@ -16,7 +15,40 @@ const drawerTools = document.querySelector("[data-drawer-tools]");
 const drawerRepo = document.querySelector("[data-drawer-repo]");
 const drawerDemo = document.querySelector("[data-drawer-demo]");
 
+const root = document.querySelector("[data-carousel]");
+const scene = root.querySelector("[data-carousel-scene]");
+const ring = root.querySelector("[data-carousel-ring]");
+const prevBtn = root.querySelector("[data-carousel-prev]");
+const nextBtn = root.querySelector("[data-carousel-next]");
+const curEl = root.querySelector("[data-carousel-current]");
+const totalEl = root.querySelector("[data-carousel-total]");
+const emptyEl = root.querySelector("[data-carousel-empty]");
+
 let activeFilter = "all";
+
+const AUTO_MS = 4200;
+const FACE_K = 0.45;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const carousel = {
+  items: [],
+  cards: [],
+  n: 0,
+  step: 360,
+  R: 360,
+  angle: 0,
+  target: 0,
+  front: -1,
+  dragging: false,
+  hover: false,
+  raf: 0,
+  last: 0,
+  timer: 0,
+  dragEnd: 0,
+};
+
+const mod = (a, n) => ((a % n) + n) % n;
+const wrap = (d) => mod(d + 180, 360) - 180;
 
 function onScroll() {
   header.classList.toggle("is-scrolled", window.scrollY > 8);
@@ -73,7 +105,7 @@ function renderFilters() {
     button.addEventListener("click", () => {
       activeFilter = category.id;
       renderFilters();
-      renderProjects();
+      rebuildCarousel(visibleProjects());
     });
     filtersEl.appendChild(button);
   });
@@ -84,43 +116,277 @@ function visibleProjects() {
   return PROJECTS.filter((project) => project.category === activeFilter);
 }
 
-function renderProjects() {
-  const projects = visibleProjects();
-  projectsEl.innerHTML = "";
-
-  projects.forEach((project) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "project-card";
-    card.setAttribute("aria-label", `Open ${project.title}`);
-
-    const top = document.createElement("div");
-    top.className = "project-top";
-
-    const meta = document.createElement("p");
-    meta.className = "project-meta";
-    meta.textContent = `${project.type} · ${project.subtitle}`;
-
-    top.appendChild(meta);
-
-    if (project.stat) {
-      const stat = document.createElement("div");
-      stat.className = "project-stat";
-      stat.innerHTML = `<strong>${project.stat.value}</strong><span>${project.stat.label}</span>`;
-      top.appendChild(stat);
-    }
-
-    const title = document.createElement("h3");
-    title.textContent = project.title;
-
-    const summary = document.createElement("p");
-    summary.textContent = project.summary;
-
-    card.append(top, title, summary);
-    card.addEventListener("click", () => openDrawer(project));
-    projectsEl.appendChild(card);
-  });
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
 }
+
+function buildCard(project, index) {
+  const card = el("button", "carousel-card");
+  card.type = "button";
+  card.dataset.index = String(index);
+  card.style.setProperty("--i", String(index));
+
+  const face = el("span", "carousel-face");
+  const top = el("span", "carousel-top");
+  const meta = el("span", "carousel-meta", `${project.type} · ${project.subtitle}`);
+  top.appendChild(meta);
+
+  if (project.stat) {
+    const stat = el("span", "carousel-stat");
+    const value = el("strong", "", project.stat.value);
+    const label = el("span", "", project.stat.label);
+    stat.append(value, label);
+    top.appendChild(stat);
+  }
+
+  const title = el("strong", "carousel-title", project.title);
+  const summary = el("span", "carousel-summary", project.summary);
+  const tools = el("span", "carousel-tools");
+  project.tools.slice(0, 3).forEach((tool) => {
+    tools.appendChild(el("span", "", tool));
+  });
+
+  face.append(top, title, summary, tools);
+  card.appendChild(face);
+  return card;
+}
+
+function layoutCarousel() {
+  const { n } = carousel;
+  if (!n) return;
+
+  const width = carousel.cards[0].offsetWidth || 240;
+  const small = window.innerWidth < 640;
+  const ideal = n > 2 ? (width / 2 + 28) / Math.tan(Math.PI / n) : width;
+  carousel.R = Math.min(small ? 480 : 920, Math.max(width * (small ? 0.95 : 1.15), ideal));
+  carousel.step = 360 / n;
+  ring.style.setProperty("--radius", `${carousel.R}px`);
+  ring.style.setProperty("--step", `${carousel.step}deg`);
+  carousel.target = Math.round(carousel.target / carousel.step) * carousel.step;
+  carousel.angle = carousel.target;
+  renderCarousel();
+}
+
+function renderCarousel() {
+  const { angle, step, R, cards } = carousel;
+  ring.style.transform = `rotateX(12deg) translateZ(${-R}px) rotateY(${-angle}deg)`;
+
+  let front = 0;
+  let best = Infinity;
+
+  cards.forEach((card, index) => {
+    const delta = wrap(index * step - angle);
+    const abs = Math.abs(delta);
+    if (abs < best) {
+      best = abs;
+      front = index;
+    }
+    card.style.setProperty("--face", `${(-delta * FACE_K).toFixed(2)}deg`);
+    card.style.setProperty("--o", (1 - 0.72 * (abs / 180)).toFixed(3));
+  });
+
+  setFront(front);
+}
+
+function setFront(index) {
+  if (index === carousel.front) return;
+  carousel.front = index;
+  const hadFocus = carousel.cards.includes(document.activeElement);
+
+  carousel.cards.forEach((card, i) => {
+    const front = i === index;
+    const title = carousel.items[i].title;
+    card.dataset.front = String(front);
+    card.tabIndex = front ? 0 : -1;
+    if (front) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
+    card.setAttribute(
+      "aria-label",
+      `${title}, ${i + 1} of ${carousel.n}. ${front ? "Open details" : "Bring to front"}`
+    );
+  });
+
+  curEl.textContent = String(index + 1);
+  if (hadFocus) carousel.cards[index].focus({ preventScroll: true });
+}
+
+function tick(time) {
+  const dt = Math.min(64, time - carousel.last);
+  carousel.last = time;
+
+  if (carousel.dragging) {
+    carousel.angle = carousel.target;
+  } else {
+    carousel.angle += (carousel.target - carousel.angle) * (1 - Math.exp(-dt / 120));
+  }
+
+  if (!carousel.dragging && Math.abs(carousel.target - carousel.angle) < 0.02) {
+    carousel.angle = carousel.target;
+    renderCarousel();
+    carousel.raf = 0;
+    return;
+  }
+
+  renderCarousel();
+  carousel.raf = requestAnimationFrame(tick);
+}
+
+function kick() {
+  if (carousel.raf) return;
+  carousel.last = performance.now();
+  carousel.raf = requestAnimationFrame(tick);
+}
+
+function paused() {
+  return (
+    carousel.dragging ||
+    carousel.hover ||
+    document.hidden ||
+    (root.contains(document.activeElement) && root.matches(":focus-within"))
+  );
+}
+
+function schedule() {
+  clearTimeout(carousel.timer);
+  if (reduceMotion.matches || carousel.n < 2) return;
+  carousel.timer = setTimeout(() => {
+    if (paused()) schedule();
+    else rotateBy(1);
+  }, AUTO_MS);
+}
+
+function rotateBy(delta) {
+  if (carousel.n < 2) return;
+  carousel.target = (Math.round(carousel.target / carousel.step) + delta) * carousel.step;
+  kick();
+  schedule();
+}
+
+function goTo(index) {
+  const { n } = carousel;
+  if (!n) return;
+  let diff = mod(index, n) - mod(Math.round(carousel.target / carousel.step), n);
+  if (diff > n / 2) diff -= n;
+  if (diff < -n / 2) diff += n;
+  rotateBy(diff);
+}
+
+function rebuildCarousel(projects = []) {
+  const keepId = carousel.items[carousel.front]?.id;
+  carousel.items = projects;
+  carousel.n = projects.length;
+  carousel.cards = projects.map(buildCard);
+  ring.replaceChildren(...carousel.cards);
+
+  const keep = projects.findIndex((project) => project.id === keepId);
+  carousel.step = carousel.n ? 360 / carousel.n : 360;
+  carousel.target = carousel.angle = Math.max(keep, 0) * carousel.step;
+  carousel.front = -1;
+
+  totalEl.textContent = String(carousel.n);
+  emptyEl.hidden = carousel.n > 0;
+  scene.hidden = !carousel.n;
+  prevBtn.disabled = nextBtn.disabled = carousel.n < 2;
+
+  layoutCarousel();
+  schedule();
+}
+
+prevBtn.addEventListener("click", () => rotateBy(-1));
+nextBtn.addEventListener("click", () => rotateBy(1));
+
+root.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft") {
+    event.preventDefault();
+    rotateBy(-1);
+  }
+  if (event.key === "ArrowRight") {
+    event.preventDefault();
+    rotateBy(1);
+  }
+});
+
+let drag = null;
+
+scene.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  drag = {
+    id: event.pointerId,
+    x: event.clientX,
+    a: carousel.target,
+    lx: event.clientX,
+    lt: event.timeStamp,
+    v: 0,
+    moved: false,
+  };
+});
+
+scene.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "mouse") carousel.hover = true;
+  if (!drag || event.pointerId !== drag.id) return;
+
+  const dx = event.clientX - drag.x;
+  if (!drag.moved) {
+    if (Math.abs(dx) < 6) return;
+    drag.moved = true;
+    carousel.dragging = true;
+    scene.setPointerCapture(event.pointerId);
+    scene.classList.add("is-dragging");
+  }
+
+  const k = 180 / (Math.PI * Math.max(carousel.R, 1));
+  carousel.target = drag.a - dx * k;
+  const dt = event.timeStamp - drag.lt;
+  if (dt > 0) {
+    drag.v = 0.8 * drag.v + 0.2 * (-(event.clientX - drag.lx) * k / dt);
+  }
+  drag.lx = event.clientX;
+  drag.lt = event.timeStamp;
+  kick();
+});
+
+function endDrag(event) {
+  if (!drag || event.pointerId !== drag.id) return;
+  const current = drag;
+  drag = null;
+  if (!current.moved) return;
+
+  carousel.dragging = false;
+  carousel.dragEnd = performance.now();
+  scene.classList.remove("is-dragging");
+  carousel.target = Math.round((carousel.target + current.v * 180) / carousel.step) * carousel.step;
+  kick();
+  schedule();
+}
+
+scene.addEventListener("pointerup", endDrag);
+scene.addEventListener("pointercancel", endDrag);
+scene.addEventListener("pointerleave", (event) => {
+  if (event.pointerType === "mouse") {
+    carousel.hover = false;
+    schedule();
+  }
+});
+
+ring.addEventListener("click", (event) => {
+  const card = event.target.closest(".carousel-card");
+  if (!card || performance.now() - carousel.dragEnd < 160) return;
+  const index = Number(card.dataset.index);
+  if (index === carousel.front) openDrawer(carousel.items[index]);
+  else goTo(index);
+});
+
+if ("ResizeObserver" in window) {
+  new ResizeObserver(() => layoutCarousel()).observe(root);
+} else {
+  window.addEventListener("resize", layoutCarousel);
+}
+
+document.addEventListener("visibilitychange", schedule);
+reduceMotion.addEventListener("change", schedule);
 
 function openDrawer(project) {
   drawerType.textContent = project.type;
@@ -183,4 +449,4 @@ document.addEventListener("keydown", (event) => {
 });
 
 renderFilters();
-renderProjects();
+rebuildCarousel(visibleProjects());

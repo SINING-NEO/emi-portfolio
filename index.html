@@ -87,7 +87,21 @@
       </div>
 
       <div class="filters" role="tablist" aria-label="Filter projects" data-filters></div>
-      <div class="project-grid" data-projects></div>
+
+      <section class="carousel" data-carousel aria-roledescription="carousel" aria-label="Selected projects">
+        <div class="carousel-scene" data-carousel-scene>
+          <div class="carousel-ring" data-carousel-ring data-projects></div>
+        </div>
+        <p class="carousel-empty" data-carousel-empty hidden>No projects match this filter.</p>
+        <div class="carousel-controls">
+          <button class="carousel-btn" type="button" data-carousel-prev aria-label="Previous project">‹</button>
+          <p class="carousel-status" aria-live="polite">
+            <span data-carousel-current>1</span> / <span data-carousel-total>1</span>
+          </p>
+          <button class="carousel-btn" type="button" data-carousel-next aria-label="Next project">›</button>
+        </div>
+        <p class="carousel-hint">Drag to spin · click the front card to open</p>
+      </section>
     </section>
 
     <section class="path" id="path">
