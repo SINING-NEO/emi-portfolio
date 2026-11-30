@@ -241,20 +241,6 @@ a:hover {
   color: var(--dim);
 }
 
-.hero h1 {
-  margin: 0;
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(4.5rem, 14vw, 9.5rem);
-  line-height: 0.9;
-  letter-spacing: -0.04em;
-  background: linear-gradient(100deg, #f7c8e2, #d9b8f2 55%, #b8a6ef);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .lede,
 .contact-lead {
   max-width: 28rem;
@@ -300,41 +286,33 @@ a:hover {
   font-weight: 600;
 }
 
-.section-head {
-  max-width: 38rem;
-  margin-bottom: 2.2rem;
-}
-
-.section-head h2,
-.contact h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(2.4rem, 5vw, 3.8rem);
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
-.about-kicker {
-  margin-bottom: 1.4rem;
-}
-
-.about-lockup {
+.type-lockup {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 0.02em;
-  margin: 0 auto 3.6rem;
-  max-width: 16ch;
-  text-align: center;
-  font-size: clamp(3.2rem, 12vw, 7.8rem);
-  line-height: 0.82;
+  margin: 0 0 2.8rem;
+  max-width: 18ch;
+  text-align: left;
+  font-size: clamp(3rem, 9.5vw, 6.4rem);
+  line-height: 0.84;
   letter-spacing: -0.05em;
+}
+
+.type-lockup-hero {
+  margin: 0 0 1.2rem;
+  max-width: none;
+  font-size: clamp(4.2rem, 13vw, 8.8rem);
+}
+
+.type-lockup-sm {
+  margin-bottom: 1.6rem;
+  font-size: clamp(2.6rem, 8vw, 4.8rem);
 }
 
 .lockup-line {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: baseline;
   gap: 0.1em 0.22em;
   max-width: 100%;
@@ -375,13 +353,13 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .about-lockup .lockup-line {
+  .type-lockup .lockup-line {
     animation: lockup-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .about-lockup .lockup-line:nth-child(2) { animation-delay: 0.08s; }
-  .about-lockup .lockup-line:nth-child(3) { animation-delay: 0.16s; }
-  .about-lockup .lockup-line:nth-child(4) { animation-delay: 0.24s; }
+  .type-lockup .lockup-line:nth-child(2) { animation-delay: 0.08s; }
+  .type-lockup .lockup-line:nth-child(3) { animation-delay: 0.16s; }
+  .type-lockup .lockup-line:nth-child(4) { animation-delay: 0.24s; }
 }
 
 @keyframes lockup-rise {
@@ -627,11 +605,11 @@ a:hover {
 
 .carousel-title {
   margin: 0.15rem 0 0;
-  font-family: var(--serif);
-  font-size: 1.45rem;
-  font-weight: 400;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  font-weight: 800;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
 }
 
 .carousel-summary {
@@ -719,9 +697,10 @@ a:hover {
 
 .path-grid h3 {
   margin: 0 0 1.2rem;
-  font-family: var(--serif);
-  font-size: 1.8rem;
-  font-weight: 400;
+  font-family: var(--display);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
 }
 
 .path-grid article + article {
@@ -746,11 +725,12 @@ a:hover {
 
 .quote blockquote {
   margin: 0;
-  max-width: 52rem;
+  max-width: 42rem;
   font-family: var(--serif);
   font-style: italic;
   font-size: clamp(1.4rem, 2.4vw, 2rem);
   line-height: 1.4;
+  color: rgba(245, 242, 238, 0.92);
 }
 
 .quote-by {
@@ -838,10 +818,10 @@ a:hover {
 
 .drawer-panel h2 {
   margin: 0 0 0.4rem;
-  font-family: var(--serif);
-  font-size: 2.2rem;
-  font-weight: 400;
-  letter-spacing: -0.03em;
+  font-family: var(--display);
+  font-size: clamp(1.7rem, 4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
   padding-right: 2rem;
 }
 
@@ -970,14 +950,18 @@ body.drawer-open {
       linear-gradient(90deg, rgba(11, 11, 11, 0.55), rgba(11, 11, 11, 0.25));
   }
 
-  .hero h1 {
-    font-size: clamp(3.6rem, 18vw, 5rem);
+  .type-lockup {
+    margin-bottom: 2rem;
+    font-size: clamp(2.6rem, 12vw, 4.2rem);
+    line-height: 0.9;
   }
 
-  .about-lockup {
-    margin-bottom: 2.4rem;
-    font-size: clamp(2.7rem, 13.5vw, 4.2rem);
-    line-height: 0.9;
+  .type-lockup-hero {
+    font-size: clamp(3.4rem, 16vw, 5rem);
+  }
+
+  .type-lockup-sm {
+    font-size: clamp(2.2rem, 10vw, 3.4rem);
   }
 
   .lockup-line {
