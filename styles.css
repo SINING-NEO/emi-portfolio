@@ -10,6 +10,7 @@
   --soft: #1a1518;
   --sans: "Manrope", "Segoe UI", sans-serif;
   --serif: "Instrument Serif", Georgia, serif;
+  --display: "Syne", "Manrope", sans-serif;
   --radius: 1rem;
   --header: 4.25rem;
 }
@@ -418,6 +419,86 @@ a:hover {
   letter-spacing: -0.03em;
 }
 
+.about-kicker {
+  margin-bottom: 1.4rem;
+}
+
+.about-lockup {
+  display: grid;
+  justify-items: center;
+  gap: 0.02em;
+  margin: 0 auto 3.6rem;
+  max-width: 16ch;
+  text-align: center;
+  font-size: clamp(3.2rem, 12vw, 7.8rem);
+  line-height: 0.82;
+  letter-spacing: -0.05em;
+}
+
+.lockup-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.1em 0.22em;
+  max-width: 100%;
+}
+
+.lockup-heavy {
+  font-family: var(--display);
+  font-weight: 800;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.lockup-script {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.12em;
+  letter-spacing: -0.03em;
+  background: linear-gradient(100deg, #f7c8e2 8%, #d9b8f5 52%, #c0a8ef);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transform: translateY(0.06em);
+}
+
+.lockup-outline {
+  font-family: var(--display);
+  font-weight: 800;
+  color: transparent;
+  -webkit-text-stroke: clamp(1.2px, 0.24vw, 2.2px) rgba(245, 242, 238, 0.72);
+  paint-order: stroke fill;
+}
+
+@supports not (-webkit-text-stroke: 1px black) {
+  .lockup-outline {
+    color: rgba(245, 242, 238, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .about-lockup .lockup-line {
+    animation: lockup-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .about-lockup .lockup-line:nth-child(2) { animation-delay: 0.08s; }
+  .about-lockup .lockup-line:nth-child(3) { animation-delay: 0.16s; }
+  .about-lockup .lockup-line:nth-child(4) { animation-delay: 0.24s; }
+}
+
+@keyframes lockup-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .about-grid,
 .path-grid {
   display: grid;
@@ -436,6 +517,11 @@ a:hover {
 
 .about-copy p + p {
   margin-top: 1rem;
+}
+
+.about-lead {
+  color: var(--ink) !important;
+  font-size: 1.12rem;
 }
 
 .stat-list {
@@ -990,6 +1076,16 @@ body.drawer-open {
 
   .hero h1 {
     font-size: clamp(3.6rem, 18vw, 5rem);
+  }
+
+  .about-lockup {
+    margin-bottom: 2.4rem;
+    font-size: clamp(2.7rem, 13.5vw, 4.2rem);
+    line-height: 0.9;
+  }
+
+  .lockup-line {
+    gap: 0.12em 0.2em;
   }
 
   .carousel {
