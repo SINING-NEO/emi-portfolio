@@ -36,12 +36,27 @@ const heroCanvas = document.querySelector("[data-hero-canvas]");
 const heroCtx = heroCanvas?.getContext("2d");
 
 // Clear mask in source-photo pixels (1280×960) — face + hand only.
-const COVER = { zoom: 1.08, ax: 0.48, ay: 0.18 };
+const COVER_DESKTOP = { zoom: 0.82, ax: 0.48, ay: 0.28 };
+const COVER_MOBILE = { zoom: 0.86, ax: 0.5, ay: 0.22 };
 const CLEAR_SRC = [
   { x: 655, y: 400, rx: 285, ry: 500 }, // face / glasses
   { x: 735, y: 490, rx: 210, ry: 235 }, // hand under chin
 ];
 const MOSAIC_LAYERS = [{ cell: 11, scale: 1 }];
+const mobileMq = window.matchMedia("(max-width: 760px)");
+
+function isMobile() {
+  return mobileMq.matches;
+}
+
+function getCover() {
+  return isMobile() ? COVER_MOBILE : COVER_DESKTOP;
+}
+
+/** Clear oval multiplier — tighter on phones so mosaic + butterflies remain. */
+function clearPunchPad() {
+  return isMobile() ? 0.78 : 1.12;
+}
 const PALETTE = [
   [14, 12, 14],
   [32, 24, 26],
@@ -77,22 +92,38 @@ const heroPix = {
   reveal: 0,
   treveal: 0,
   active: false,
-  raf: 0,
 };
+
+const BUTTERFLY_COUNT_DESKTOP = 12;
+const BUTTERFLY_COUNT_MOBILE = 10;
+const BUTTERFLY_COLORS = [
+  [242, 184, 214],
+  [230, 160, 196],
+  [201, 176, 239],
+  [184, 156, 220],
+  [246, 232, 218],
+  [220, 180, 154],
+];
+
+const butterflies = [];
+const heroAnim = { raf: 0, last: 0, mosaicDirty: true };
 
 const pixelScratch = document.createElement("canvas");
 const pixelScratchCtx = pixelScratch.getContext("2d");
 const mosaicScratch = document.createElement("canvas");
 const mosaicScratchCtx = mosaicScratch.getContext("2d");
+const mosaicCache = document.createElement("canvas");
+const mosaicCacheCtx = mosaicCache.getContext("2d");
 const layerScratch = document.createElement("canvas");
 const layerScratchCtx = layerScratch.getContext("2d");
 
 function getCoverLayout(w, h, img) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * COVER.zoom;
+  const cover = getCover();
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight) * cover.zoom;
   const dw = img.naturalWidth * scale;
   const dh = img.naturalHeight * scale;
-  const dx = (w - dw) * COVER.ax;
-  const dy = (h - dh) * COVER.ay;
+  const dx = (w - dw) * cover.ax;
+  const dy = (h - dh) * cover.ay;
   return { scale, dw, dh, dx, dy };
 }
 
@@ -161,13 +192,14 @@ function punchClearOval(ctx, x, y, rx, ry) {
 function punchSubjectClear(ctx, w, h) {
   if (!heroImg?.naturalWidth) return;
   const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
+  const pad = clearPunchPad();
   CLEAR_SRC.forEach((zone) => {
     punchClearOval(
       ctx,
       dx + zone.x * scale,
       dy + zone.y * scale,
-      zone.rx * scale * 1.12,
-      zone.ry * scale * 1.12
+      zone.rx * scale * pad,
+      zone.ry * scale * pad
     );
   });
 }
@@ -183,21 +215,235 @@ function fillMosaicLayer(ctx, cell, w, h) {
   pixelScratchCtx.imageSmoothingEnabled = true;
   drawCoverImage(pixelScratchCtx, heroImg, pw, ph);
   quantizeToPalette(pixelScratchCtx, pw, ph);
+  fadeSidesToBlack(pixelScratchCtx, pw, ph);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(pixelScratch, 0, 0, pw, ph, 0, 0, w, h);
+}
+
+/** Pixel-step fade: left/right columns ramp to black. */
+function fadeSidesToBlack(ctx, w, h, fadeRatio = isMobile() ? 0.14 : 0.24) {
+  const image = ctx.getImageData(0, 0, w, h);
+  const data = image.data;
+  const fadeW = Math.max(2, Math.floor(w * fadeRatio));
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      let t = 0;
+      if (x < fadeW) t = 1 - x / fadeW;
+      else if (x >= w - fadeW) t = 1 - (w - 1 - x) / fadeW;
+      if (t <= 0) continue;
+      t = t * t * (3 - 2 * t);
+      const i = (y * w + x) * 4;
+      const keep = 1 - t;
+      data[i] = Math.round(data[i] * keep);
+      data[i + 1] = Math.round(data[i + 1] * keep);
+      data[i + 2] = Math.round(data[i + 2] * keep);
+      data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+/** Full-res pixelated black side wash (covers photo + clear holes). */
+function paintPixelSideWash(ctx, w, h, cell) {
+  const pw = Math.max(1, Math.round(w / cell));
+  const fadeRatio = isMobile() ? 0.14 : 0.24;
+  const fadeCols = Math.max(2, Math.round(pw * fadeRatio));
+  const colW = w / pw;
+  ctx.imageSmoothingEnabled = false;
+  for (let x = 0; x < pw; x += 1) {
+    let t = 0;
+    if (x < fadeCols) t = 1 - x / fadeCols;
+    else if (x >= pw - fadeCols) t = 1 - (pw - 1 - x) / fadeCols;
+    if (t <= 0) continue;
+    t = t * t * (3 - 2 * t);
+    ctx.fillStyle = `rgba(11, 11, 11, ${t})`;
+    ctx.fillRect(Math.floor(x * colW), 0, Math.ceil(colW) + 1, h);
+  }
+}
+
+function pointInClearZone(px, py, w, h, pad = 1) {
+  if (!heroImg?.naturalWidth) return false;
+  const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
+  return CLEAR_SRC.some((zone) => {
+    const cx = dx + zone.x * scale;
+    const cy = dy + zone.y * scale;
+    const rx = zone.rx * scale * pad;
+    const ry = zone.ry * scale * pad;
+    const nx = (px - cx) / Math.max(1, rx);
+    const ny = (py - cy) / Math.max(1, ry);
+    return nx * nx + ny * ny < 1;
+  });
+}
+
+/** Butterfly exclusion — use clear core only so they can live in mosaic feather. */
+function butterflyClearPad() {
+  return clearPunchPad() * 0.72;
+}
+
+function randomMosaicPoint(w, h) {
+  const pad = butterflyClearPad();
+  for (let tries = 0; tries < 40; tries += 1) {
+    let x;
+    let y;
+    if (isMobile()) {
+      const band = tries % 4;
+      if (band === 0) {
+        x = w * (0.03 + Math.random() * 0.22);
+        y = h * (0.08 + Math.random() * 0.84);
+      } else if (band === 1) {
+        x = w * (0.75 + Math.random() * 0.22);
+        y = h * (0.08 + Math.random() * 0.84);
+      } else if (band === 2) {
+        x = w * (0.12 + Math.random() * 0.76);
+        y = h * (0.04 + Math.random() * 0.22);
+      } else {
+        x = w * (0.12 + Math.random() * 0.76);
+        y = h * (0.7 + Math.random() * 0.26);
+      }
+    } else {
+      x = w * (0.06 + Math.random() * 0.88);
+      y = h * (0.08 + Math.random() * 0.8);
+    }
+    if (!pointInClearZone(x, y, w, h, pad)) return { x, y };
+  }
+  return { x: w * 0.12, y: h * 0.18 };
+}
+
+function seedButterflies(w, h) {
+  butterflies.length = 0;
+  const count = isMobile() ? BUTTERFLY_COUNT_MOBILE : BUTTERFLY_COUNT_DESKTOP;
+  for (let i = 0; i < count; i += 1) {
+    const { x, y } = randomMosaicPoint(w, h);
+    const tint = BUTTERFLY_COLORS[i % BUTTERFLY_COLORS.length];
+    butterflies.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.22,
+      phase: Math.random() * Math.PI * 2,
+      flap: Math.random() * Math.PI * 2,
+      flapSpeed: 0.08 + Math.random() * 0.1,
+      scale: isMobile() ? 0.85 + Math.random() * 0.55 : 0.65 + Math.random() * 0.75,
+      color: tint,
+      body: [48, 36, 40],
+      angle: Math.random() * Math.PI * 2,
+    });
+  }
+}
+
+function updateButterflies(w, h, dt) {
+  const damp = dt * 0.028;
+  const pad = butterflyClearPad();
+  for (const b of butterflies) {
+    b.phase += dt * 0.00055;
+    b.flap += b.flapSpeed * (dt / 16);
+    b.vx += Math.sin(b.phase * 1.1 + b.y * 0.01) * 0.012;
+    b.vy += Math.cos(b.phase * 0.8 + b.x * 0.008) * 0.01;
+    const sp = Math.hypot(b.vx, b.vy);
+    const maxSp = 0.45;
+    if (sp > maxSp) {
+      b.vx = (b.vx / sp) * maxSp;
+      b.vy = (b.vy / sp) * maxSp;
+    }
+    b.x += b.vx * damp * 10;
+    b.y += b.vy * damp * 10;
+    if (sp > 0.04) b.angle = Math.atan2(b.vy, b.vx);
+
+    if (pointInClearZone(b.x, b.y, w, h, pad)) {
+      const { x, y } = randomMosaicPoint(w, h);
+      b.x += (x - b.x) * 0.08;
+      b.y += (y - b.y) * 0.08;
+      b.vx += (b.x < w * 0.5 ? -1 : 1) * 0.18;
+      b.vy += (b.y < h * 0.45 ? 1 : -1) * 0.12;
+    }
+
+    const m = 28;
+    if (b.x < -m) b.x = w + m;
+    if (b.x > w + m) b.x = -m;
+    if (b.y < -m) b.y = h + m;
+    if (b.y > h + m) b.y = -m;
+  }
+}
+
+function drawPixelButterfly(ctx, b, cell) {
+  if (pointInClearZone(b.x, b.y, ctx.canvas.width, ctx.canvas.height, butterflyClearPad())) return;
+
+  const open = Math.sin(b.flap) > 0;
+  const px = Math.max(2, Math.round(cell * 0.9 * b.scale));
+  const [wr, wg, wb] = b.color;
+  const [br, bg, bb] = b.body;
+  const wing = `rgb(${wr},${wg},${wb})`;
+  const body = `rgb(${br},${bg},${bb})`;
+
+  // Head points +X; rotate to match flight so they never sit upside down.
+  const openMap = [
+    [0, 0, 1, 1, 0, 0, 0],
+    [0, 1, 1, 0, 1, 0, 0],
+    [1, 1, 0, 2, 2, 2, 3],
+    [0, 1, 1, 0, 1, 0, 0],
+    [0, 0, 1, 1, 0, 0, 0],
+  ];
+  const closedMap = [
+    [0, 0, 0, 1, 0, 0, 0],
+    [0, 0, 1, 1, 1, 0, 0],
+    [0, 1, 0, 2, 2, 2, 3],
+    [0, 0, 1, 1, 1, 0, 0],
+    [0, 0, 0, 1, 0, 0, 0],
+  ];
+  const map = open ? openMap : closedMap;
+  const rows = map.length;
+  const cols = map[0].length;
+
+  ctx.save();
+  ctx.translate(Math.round(b.x), Math.round(b.y));
+  ctx.rotate(b.angle);
+  ctx.imageSmoothingEnabled = false;
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      const v = map[y][x];
+      if (!v) continue;
+      ctx.fillStyle = v === 1 ? wing : body;
+      ctx.fillRect((x - cols / 2) * px, (y - rows / 2) * px, px, px);
+    }
+  }
+  ctx.restore();
+}
+
+function rebuildMosaicCache(w, h) {
+  if (mosaicCache.width !== w || mosaicCache.height !== h) {
+    mosaicCache.width = w;
+    mosaicCache.height = h;
+  }
+  if (layerScratch.width !== w || layerScratch.height !== h) {
+    layerScratch.width = w;
+    layerScratch.height = h;
+  }
+  mosaicCacheCtx.clearRect(0, 0, w, h);
+  MOSAIC_LAYERS.forEach((layer) => {
+    layerScratchCtx.clearRect(0, 0, w, h);
+    fillMosaicLayer(layerScratchCtx, layer.cell, w, h);
+    mosaicCacheCtx.drawImage(layerScratch, 0, 0);
+  });
+  punchSubjectClear(mosaicCacheCtx, w, h);
+  heroAnim.mosaicDirty = false;
 }
 
 function sizeHeroCanvas() {
   if (!heroCanvas || !heroCtx || !hero) return;
   const rect = hero.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dprCap = isMobile() ? 1.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
   const w = Math.max(1, Math.round(rect.width * dpr));
   const h = Math.max(1, Math.round(rect.height * dpr));
-  if (heroCanvas.width !== w || heroCanvas.height !== h) {
+  const resized = heroCanvas.width !== w || heroCanvas.height !== h;
+  if (resized) {
     heroCanvas.width = w;
     heroCanvas.height = h;
+    heroAnim.mosaicDirty = true;
+    seedButterflies(w, h);
   }
-  paintHeroPixels();
+  if (!heroPix.active) syncHeroPixToFace(w, h);
+  ensureHeroAnim();
 }
 
 function paintHeroPixels() {
@@ -206,9 +452,15 @@ function paintHeroPixels() {
   const w = heroCanvas.width;
   const h = heroCanvas.height;
   const amount = reduceMotion.matches ? 0 : heroPix.reveal;
-  syncHeroPixToFace(w, h);
+  const cell = MOSAIC_LAYERS[0].cell;
+
+  if (heroAnim.mosaicDirty || mosaicCache.width !== w || mosaicCache.height !== h) {
+    rebuildMosaicCache(w, h);
+  }
 
   heroCtx.clearRect(0, 0, w, h);
+  heroCtx.fillStyle = "#0b0b0b";
+  heroCtx.fillRect(0, 0, w, h);
 
   // Real photo underneath.
   heroCtx.imageSmoothingEnabled = true;
@@ -218,20 +470,9 @@ function paintHeroPixels() {
     mosaicScratch.width = w;
     mosaicScratch.height = h;
   }
-  if (layerScratch.width !== w || layerScratch.height !== h) {
-    layerScratch.width = w;
-    layerScratch.height = h;
-  }
 
   mosaicScratchCtx.clearRect(0, 0, w, h);
-
-  // Full mosaic, then cut out only the face + hand.
-  MOSAIC_LAYERS.forEach((layer) => {
-    layerScratchCtx.clearRect(0, 0, w, h);
-    fillMosaicLayer(layerScratchCtx, layer.cell, w, h);
-    mosaicScratchCtx.drawImage(layerScratch, 0, 0);
-  });
-  punchSubjectClear(mosaicScratchCtx, w, h);
+  mosaicScratchCtx.drawImage(mosaicCache, 0, 0);
 
   // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
@@ -240,30 +481,36 @@ function paintHeroPixels() {
   }
 
   heroCtx.drawImage(mosaicScratch, 0, 0);
+
+  // Left/right dissolve into black at mosaic cell steps.
+  paintPixelSideWash(heroCtx, w, h, cell);
+
+  // Butterflies last so side wash / veil math can't erase them; still skip clear face.
+  butterflies.forEach((b) => drawPixelButterfly(heroCtx, b, cell));
 }
 
-function tickHeroPixels() {
+function stepHeroAnim(ts) {
+  heroAnim.raf = requestAnimationFrame(stepHeroAnim);
+  if (!heroCanvas) return;
+
+  const dt = Math.min(48, ts - (heroAnim.last || ts));
+  heroAnim.last = ts;
+  const w = heroCanvas.width;
+  const h = heroCanvas.height;
+
+  if (!reduceMotion.matches) updateButterflies(w, h, dt);
+
   heroPix.cx += (heroPix.tcx - heroPix.cx) * 0.16;
   heroPix.cy += (heroPix.tcy - heroPix.cy) * 0.16;
   heroPix.reveal += (heroPix.treveal - heroPix.reveal) * 0.14;
+
   paintHeroPixels();
-
-  const settling =
-    Math.abs(heroPix.tcx - heroPix.cx) < 0.002 &&
-    Math.abs(heroPix.tcy - heroPix.cy) < 0.002 &&
-    Math.abs(heroPix.treveal - heroPix.reveal) < 0.01;
-
-  if (settling && !heroPix.active) {
-    heroPix.raf = 0;
-    return;
-  }
-
-  heroPix.raf = requestAnimationFrame(tickHeroPixels);
 }
 
-function kickHeroPixels() {
-  if (!heroCanvas || heroPix.raf) return;
-  heroPix.raf = requestAnimationFrame(tickHeroPixels);
+function ensureHeroAnim() {
+  if (!heroCanvas || heroAnim.raf) return;
+  heroAnim.last = performance.now();
+  heroAnim.raf = requestAnimationFrame(stepHeroAnim);
 }
 
 function moveHeroPixels(clientX, clientY) {
@@ -272,7 +519,7 @@ function moveHeroPixels(clientX, clientY) {
   heroPix.tcx = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
   heroPix.tcy = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
   heroPix.treveal = reduceMotion.matches ? 0 : 1;
-  kickHeroPixels();
+  ensureHeroAnim();
 }
 
 function resetHeroPixels() {
@@ -283,13 +530,16 @@ function resetHeroPixels() {
     heroPix.tcx = 0.52;
     heroPix.tcy = 0.4;
   }
-  kickHeroPixels();
+  ensureHeroAnim();
 }
 
 if (hero && heroCanvas && heroImg) {
   const boot = () => {
     sizeHeroCanvas();
-    paintHeroPixels();
+    if (heroCanvas.width && !butterflies.length) {
+      seedButterflies(heroCanvas.width, heroCanvas.height);
+    }
+    ensureHeroAnim();
   };
 
   if (heroImg.complete && heroImg.naturalWidth) boot();
@@ -301,12 +551,32 @@ if (hero && heroCanvas && heroImg) {
     heroPix.active = true;
   });
 
+  hero.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") {
+      heroPix.active = true;
+      moveHeroPixels(event.clientX, event.clientY);
+    }
+  });
+
   hero.addEventListener("pointermove", (event) => {
     heroPix.active = true;
     moveHeroPixels(event.clientX, event.clientY);
   });
 
+  hero.addEventListener("pointerup", (event) => {
+    if (event.pointerType === "touch") resetHeroPixels();
+  });
+
+  hero.addEventListener("pointercancel", resetHeroPixels);
   hero.addEventListener("pointerleave", resetHeroPixels);
+
+  const onViewportChange = () => {
+    heroAnim.mosaicDirty = true;
+    sizeHeroCanvas();
+    if (heroCanvas?.width) seedButterflies(heroCanvas.width, heroCanvas.height);
+  };
+  if (mobileMq.addEventListener) mobileMq.addEventListener("change", onViewportChange);
+  else mobileMq.addListener(onViewportChange);
 }
 
 const carousel = {
@@ -438,12 +708,12 @@ function layoutCarousel() {
   if (!n) return;
 
   const width = carousel.cards[0].offsetWidth || 240;
-  const small = window.innerWidth < 760;
+  const small = isMobile();
   // Mobile: keep the ring compact enough that side cards stay in view.
-  const edgeGap = small ? 42 : 36;
+  const edgeGap = small ? 36 : 36;
   const ideal = n > 2 ? (width / 2 + edgeGap) / Math.tan(Math.PI / n) : width;
-  const minR = width * (small ? 1.05 : 1.15);
-  const maxR = small ? 460 : 920;
+  const minR = width * (small ? 0.98 : 1.15);
+  const maxR = small ? 400 : 920;
   carousel.R = Math.min(maxR, Math.max(minR, ideal));
   carousel.step = 360 / n;
   ring.style.setProperty("--radius", `${carousel.R}px`);
@@ -455,7 +725,7 @@ function layoutCarousel() {
 
 function renderCarousel() {
   const { angle, step, R, cards } = carousel;
-  const small = window.innerWidth < 760;
+  const small = isMobile();
   // Negative X tilt = camera looking down from above.
   const tiltX = small ? -8 : -14;
   ring.style.transform = `rotateX(${tiltX}deg) translateZ(${-R}px) rotateY(${-angle}deg)`;
