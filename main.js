@@ -39,8 +39,8 @@ const heroCtx = heroCanvas?.getContext("2d");
 const COVER_DESKTOP = { zoom: 0.82, ax: 0.48, ay: 0.28 };
 const COVER_MOBILE = { zoom: 0.86, ax: 0.5, ay: 0.22 };
 const CLEAR_SRC = [
-  { x: 655, y: 400, rx: 285, ry: 500 }, // face / glasses
-  { x: 735, y: 490, rx: 210, ry: 235 }, // hand under chin
+  { x: 655, y: 390, rx: 210, ry: 260 }, // face / glasses
+  { x: 735, y: 490, rx: 170, ry: 190 }, // hand under chin
 ];
 const MOSAIC_LAYERS = [{ cell: 11, scale: 1 }];
 const mobileMq = window.matchMedia("(max-width: 760px)");
@@ -53,9 +53,9 @@ function getCover() {
   return isMobile() ? COVER_MOBILE : COVER_DESKTOP;
 }
 
-/** Clear oval multiplier — tighter on phones so mosaic + butterflies remain. */
+/** Clear oval multiplier — leave plenty of mosaic for butterflies + cursor. */
 function clearPunchPad() {
-  return isMobile() ? 0.78 : 1.12;
+  return isMobile() ? 0.7 : 0.95;
 }
 const PALETTE = [
   [14, 12, 14],
@@ -94,15 +94,15 @@ const heroPix = {
   active: false,
 };
 
-const BUTTERFLY_COUNT_DESKTOP = 12;
-const BUTTERFLY_COUNT_MOBILE = 10;
+const BUTTERFLY_COUNT_DESKTOP = 14;
+const BUTTERFLY_COUNT_MOBILE = 12;
 const BUTTERFLY_COLORS = [
-  [242, 184, 214],
-  [230, 160, 196],
-  [201, 176, 239],
-  [184, 156, 220],
-  [246, 232, 218],
-  [220, 180, 154],
+  [255, 214, 236],
+  [255, 186, 220],
+  [230, 206, 255],
+  [210, 188, 255],
+  [255, 240, 230],
+  [255, 200, 170],
 ];
 
 const butterflies = [];
@@ -323,7 +323,7 @@ function seedButterflies(w, h) {
       phase: Math.random() * Math.PI * 2,
       flap: Math.random() * Math.PI * 2,
       flapSpeed: 0.08 + Math.random() * 0.1,
-      scale: isMobile() ? 0.85 + Math.random() * 0.55 : 0.65 + Math.random() * 0.75,
+      scale: isMobile() ? 1.15 + Math.random() * 0.7 : 1.05 + Math.random() * 0.85,
       color: tint,
       body: [48, 36, 40],
       angle: Math.random() * Math.PI * 2,
@@ -369,11 +369,12 @@ function drawPixelButterfly(ctx, b, cell) {
   if (pointInClearZone(b.x, b.y, ctx.canvas.width, ctx.canvas.height, butterflyClearPad())) return;
 
   const open = Math.sin(b.flap) > 0;
-  const px = Math.max(2, Math.round(cell * 0.9 * b.scale));
+  const px = Math.max(3, Math.round(cell * 1.15 * b.scale));
   const [wr, wg, wb] = b.color;
   const [br, bg, bb] = b.body;
   const wing = `rgb(${wr},${wg},${wb})`;
   const body = `rgb(${br},${bg},${bb})`;
+  const outline = "rgba(11, 11, 11, 0.85)";
 
   // Head points +X; rotate to match flight so they never sit upside down.
   const openMap = [
@@ -402,8 +403,12 @@ function drawPixelButterfly(ctx, b, cell) {
     for (let x = 0; x < cols; x += 1) {
       const v = map[y][x];
       if (!v) continue;
+      const dx = (x - cols / 2) * px;
+      const dy = (y - rows / 2) * px;
+      ctx.fillStyle = outline;
+      ctx.fillRect(dx - 1, dy - 1, px + 2, px + 2);
       ctx.fillStyle = v === 1 ? wing : body;
-      ctx.fillRect((x - cols / 2) * px, (y - rows / 2) * px, px, px);
+      ctx.fillRect(dx, dy, px, px);
     }
   }
   ctx.restore();
@@ -476,7 +481,7 @@ function paintHeroPixels() {
 
   // Cursor penetrates the mosaic to the photo below.
   if (amount > 0.01) {
-    const radius = Math.hypot(w, h) * (0.14 + 0.2 * amount);
+    const radius = Math.hypot(w, h) * (0.18 + 0.28 * amount);
     punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius);
   }
 
@@ -547,28 +552,34 @@ if (hero && heroCanvas && heroImg) {
 
   window.addEventListener("resize", () => sizeHeroCanvas());
 
-  hero.addEventListener("pointerenter", () => {
-    heroPix.active = true;
-  });
-
-  hero.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "touch") {
-      heroPix.active = true;
-      moveHeroPixels(event.clientX, event.clientY);
+  const onHeroPointer = (event) => {
+    if (!hero) return;
+    const rect = hero.getBoundingClientRect();
+    const inside =
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom;
+    if (!inside) {
+      if (heroPix.active || heroPix.treveal > 0) resetHeroPixels();
+      return;
     }
-  });
-
-  hero.addEventListener("pointermove", (event) => {
     heroPix.active = true;
     moveHeroPixels(event.clientX, event.clientY);
-  });
+  };
 
-  hero.addEventListener("pointerup", (event) => {
-    if (event.pointerType === "touch") resetHeroPixels();
-  });
-
-  hero.addEventListener("pointercancel", resetHeroPixels);
+  // Track on window so overlays/copy don't swallow the punch interaction.
+  window.addEventListener("pointermove", onHeroPointer, { passive: true });
+  hero.addEventListener(
+    "pointerdown",
+    (event) => {
+      heroPix.active = true;
+      moveHeroPixels(event.clientX, event.clientY);
+    },
+    { passive: true }
+  );
   hero.addEventListener("pointerleave", resetHeroPixels);
+  hero.addEventListener("pointercancel", resetHeroPixels);
 
   const onViewportChange = () => {
     heroAnim.mosaicDirty = true;

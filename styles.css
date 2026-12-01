@@ -200,6 +200,8 @@ a:hover {
   margin-left: calc(50% - 50vw);
   padding: 10vh 6vw 8vh;
   overflow: hidden;
+  touch-action: manipulation;
+  cursor: crosshair;
 }
 
 .hero-bg {
@@ -224,6 +226,7 @@ a:hover {
   height: 100%;
   display: block;
   image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .hero-veil {
