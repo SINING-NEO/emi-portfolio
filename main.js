@@ -42,6 +42,12 @@ const CLEAR_SRC = [
   { x: 655, y: 390, rx: 210, ry: 260 }, // face / glasses
   { x: 735, y: 490, rx: 170, ry: 190 }, // hand under chin
 ];
+// Figure in source pixels. Butterflies paint first, then this shape is stamped back on top.
+const SUBJECT_SRC = [
+  { x: 660, y: 270, rx: 340, ry: 250 }, // head and hair
+  { x: 640, y: 560, rx: 390, ry: 250 }, // torso
+  { x: 860, y: 470, rx: 200, ry: 190 }, // arm and hand
+];
 const MOSAIC_LAYERS = [{ cell: 11, scale: 1 }];
 const mobileMq = window.matchMedia("(max-width: 760px)");
 
@@ -51,11 +57,6 @@ function isMobile() {
 
 function getCover() {
   return isMobile() ? COVER_MOBILE : COVER_DESKTOP;
-}
-
-/** Clear oval multiplier — leave plenty of mosaic for butterflies + cursor. */
-function clearPunchPad() {
-  return isMobile() ? 0.7 : 0.95;
 }
 const PALETTE = [
   [14, 12, 14],
@@ -114,6 +115,8 @@ const mosaicScratch = document.createElement("canvas");
 const mosaicScratchCtx = mosaicScratch.getContext("2d");
 const mosaicCache = document.createElement("canvas");
 const mosaicCacheCtx = mosaicCache.getContext("2d");
+const frameScratch = document.createElement("canvas");
+const frameScratchCtx = frameScratch.getContext("2d");
 const layerScratch = document.createElement("canvas");
 const layerScratchCtx = layerScratch.getContext("2d");
 
@@ -167,19 +170,26 @@ function quantizeToPalette(ctx, w, h) {
   ctx.putImageData(image, 0, 0);
 }
 
-function punchClearOval(ctx, x, y, rx, ry) {
+function punchClearOval(ctx, x, y, rx, ry, tight = false) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(Math.max(1, rx), Math.max(1, ry));
-  // Wide soft feather — clear core, then gradual blend into mosaic.
   const hole = ctx.createRadialGradient(0, 0, 0.12, 0, 0, 1);
-  hole.addColorStop(0, "rgba(0,0,0,1)");
-  hole.addColorStop(0.22, "rgba(0,0,0,1)");
-  hole.addColorStop(0.4, "rgba(0,0,0,0.88)");
-  hole.addColorStop(0.58, "rgba(0,0,0,0.58)");
-  hole.addColorStop(0.76, "rgba(0,0,0,0.28)");
-  hole.addColorStop(0.9, "rgba(0,0,0,0.08)");
-  hole.addColorStop(1, "rgba(0,0,0,0)");
+  if (tight) {
+    // Sharp through the figure, short feather only at the rim.
+    hole.addColorStop(0, "rgba(0,0,0,1)");
+    hole.addColorStop(0.78, "rgba(0,0,0,1)");
+    hole.addColorStop(0.9, "rgba(0,0,0,0.45)");
+    hole.addColorStop(1, "rgba(0,0,0,0)");
+  } else {
+    hole.addColorStop(0, "rgba(0,0,0,1)");
+    hole.addColorStop(0.22, "rgba(0,0,0,1)");
+    hole.addColorStop(0.4, "rgba(0,0,0,0.88)");
+    hole.addColorStop(0.58, "rgba(0,0,0,0.58)");
+    hole.addColorStop(0.76, "rgba(0,0,0,0.28)");
+    hole.addColorStop(0.9, "rgba(0,0,0,0.08)");
+    hole.addColorStop(1, "rgba(0,0,0,0)");
+  }
   ctx.globalCompositeOperation = "destination-out";
   ctx.fillStyle = hole;
   ctx.beginPath();
@@ -192,14 +202,14 @@ function punchClearOval(ctx, x, y, rx, ry) {
 function punchSubjectClear(ctx, w, h) {
   if (!heroImg?.naturalWidth) return;
   const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
-  const pad = clearPunchPad();
-  CLEAR_SRC.forEach((zone) => {
+  SUBJECT_SRC.forEach((zone) => {
     punchClearOval(
       ctx,
       dx + zone.x * scale,
       dy + zone.y * scale,
-      zone.rx * scale * pad,
-      zone.ry * scale * pad
+      zone.rx * scale * 1.04,
+      zone.ry * scale * 1.04,
+      true
     );
   });
 }
@@ -243,13 +253,15 @@ function fadeSidesToBlack(ctx, w, h, fadeRatio = isMobile() ? 0.14 : 0.24) {
   ctx.putImageData(image, 0, 0);
 }
 
-/** Full-res pixelated black side wash (covers photo + clear holes). */
+/** Darken only the mosaic. Cleared figure pixels stay sharp. */
 function paintPixelSideWash(ctx, w, h, cell) {
   const pw = Math.max(1, Math.round(w / cell));
   const fadeRatio = isMobile() ? 0.14 : 0.24;
   const fadeCols = Math.max(2, Math.round(pw * fadeRatio));
   const colW = w / pw;
+  ctx.save();
   ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = "source-atop";
   for (let x = 0; x < pw; x += 1) {
     let t = 0;
     if (x < fadeCols) t = 1 - x / fadeCols;
@@ -259,29 +271,10 @@ function paintPixelSideWash(ctx, w, h, cell) {
     ctx.fillStyle = `rgba(11, 11, 11, ${t})`;
     ctx.fillRect(Math.floor(x * colW), 0, Math.ceil(colW) + 1, h);
   }
-}
-
-function pointInClearZone(px, py, w, h, pad = 1) {
-  if (!heroImg?.naturalWidth) return false;
-  const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
-  return CLEAR_SRC.some((zone) => {
-    const cx = dx + zone.x * scale;
-    const cy = dy + zone.y * scale;
-    const rx = zone.rx * scale * pad;
-    const ry = zone.ry * scale * pad;
-    const nx = (px - cx) / Math.max(1, rx);
-    const ny = (py - cy) / Math.max(1, ry);
-    return nx * nx + ny * ny < 1;
-  });
-}
-
-/** Butterfly exclusion — use clear core only so they can live in mosaic feather. */
-function butterflyClearPad() {
-  return clearPunchPad() * 0.72;
+  ctx.restore();
 }
 
 function randomMosaicPoint(w, h) {
-  const pad = butterflyClearPad();
   for (let tries = 0; tries < 40; tries += 1) {
     let x;
     let y;
@@ -304,7 +297,7 @@ function randomMosaicPoint(w, h) {
       x = w * (0.06 + Math.random() * 0.88);
       y = h * (0.08 + Math.random() * 0.8);
     }
-    if (!pointInClearZone(x, y, w, h, pad)) return { x, y };
+    if (!pointInSubject(x, y, w, h)) return { x, y };
   }
   return { x: w * 0.12, y: h * 0.18 };
 }
@@ -323,7 +316,7 @@ function seedButterflies(w, h) {
       phase: Math.random() * Math.PI * 2,
       flap: Math.random() * Math.PI * 2,
       flapSpeed: 0.08 + Math.random() * 0.1,
-      scale: isMobile() ? 1.15 + Math.random() * 0.7 : 1.05 + Math.random() * 0.85,
+      scale: isMobile() ? 0.78 + Math.random() * 0.28 : 0.7 + Math.random() * 0.35,
       color: tint,
       body: [48, 36, 40],
       angle: Math.random() * Math.PI * 2,
@@ -333,7 +326,6 @@ function seedButterflies(w, h) {
 
 function updateButterflies(w, h, dt) {
   const damp = dt * 0.028;
-  const pad = butterflyClearPad();
   for (const b of butterflies) {
     b.phase += dt * 0.00055;
     b.flap += b.flapSpeed * (dt / 16);
@@ -347,14 +339,15 @@ function updateButterflies(w, h, dt) {
     }
     b.x += b.vx * damp * 10;
     b.y += b.vy * damp * 10;
-    if (sp > 0.04) b.angle = Math.atan2(b.vy, b.vx);
+    if (sp > 0.04) {
+      const target = Math.atan2(b.vy, b.vx);
+      const turn = Math.atan2(Math.sin(target - b.angle), Math.cos(target - b.angle));
+      b.angle += turn * 0.06;
+    }
 
-    if (pointInClearZone(b.x, b.y, w, h, pad)) {
-      const { x, y } = randomMosaicPoint(w, h);
-      b.x += (x - b.x) * 0.08;
-      b.y += (y - b.y) * 0.08;
-      b.vx += (b.x < w * 0.5 ? -1 : 1) * 0.18;
-      b.vy += (b.y < h * 0.45 ? 1 : -1) * 0.12;
+    if (pointInSubject(b.x, b.y, w, h)) {
+      b.vx += (b.x < w * 0.5 ? -1 : 1) * 0.1;
+      b.vy += (b.y < h * 0.4 ? -1 : 1) * 0.07;
     }
 
     const m = 28;
@@ -365,52 +358,73 @@ function updateButterflies(w, h, dt) {
   }
 }
 
-function drawPixelButterfly(ctx, b, cell) {
-  if (pointInClearZone(b.x, b.y, ctx.canvas.width, ctx.canvas.height, butterflyClearPad())) return;
+function pointInSubject(px, py, w, h) {
+  if (!heroImg?.naturalWidth) return false;
+  const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
+  return SUBJECT_SRC.some((zone) => {
+    const cx = dx + zone.x * scale;
+    const cy = dy + zone.y * scale;
+    const nx = (px - cx) / Math.max(1, zone.rx * scale);
+    const ny = (py - cy) / Math.max(1, zone.ry * scale);
+    return nx * nx + ny * ny < 1;
+  });
+}
 
-  const open = Math.sin(b.flap) > 0;
-  const px = Math.max(3, Math.round(cell * 1.15 * b.scale));
+function stampSubjectInFront(ctx, source, w, h) {
+  if (!heroImg?.naturalWidth || !source) return;
+  const { scale, dx, dy } = getCoverLayout(w, h, heroImg);
+  ctx.save();
+  ctx.beginPath();
+  SUBJECT_SRC.forEach((zone) => {
+    ctx.ellipse(
+      dx + zone.x * scale,
+      dy + zone.y * scale,
+      Math.max(1, zone.rx * scale),
+      Math.max(1, zone.ry * scale),
+      0,
+      0,
+      Math.PI * 2
+    );
+  });
+  ctx.clip();
+  ctx.drawImage(source, 0, 0);
+  ctx.restore();
+}
+
+function drawPixelButterfly(ctx, b) {
+  const wingOpen = 0.22 + 0.78 * (Math.sin(b.flap) * 0.5 + 0.5);
+  const size = (isMobile() ? 11 : 14) * b.scale;
   const [wr, wg, wb] = b.color;
   const [br, bg, bb] = b.body;
-  const wing = `rgb(${wr},${wg},${wb})`;
-  const body = `rgb(${br},${bg},${bb})`;
-  const outline = "rgba(11, 11, 11, 0.85)";
-
-  // Head points +X; rotate to match flight so they never sit upside down.
-  const openMap = [
-    [0, 0, 1, 1, 0, 0, 0],
-    [0, 1, 1, 0, 1, 0, 0],
-    [1, 1, 0, 2, 2, 2, 3],
-    [0, 1, 1, 0, 1, 0, 0],
-    [0, 0, 1, 1, 0, 0, 0],
-  ];
-  const closedMap = [
-    [0, 0, 0, 1, 0, 0, 0],
-    [0, 0, 1, 1, 1, 0, 0],
-    [0, 1, 0, 2, 2, 2, 3],
-    [0, 0, 1, 1, 1, 0, 0],
-    [0, 0, 0, 1, 0, 0, 0],
-  ];
-  const map = open ? openMap : closedMap;
-  const rows = map.length;
-  const cols = map[0].length;
 
   ctx.save();
-  ctx.translate(Math.round(b.x), Math.round(b.y));
+  ctx.translate(b.x, b.y);
   ctx.rotate(b.angle);
-  ctx.imageSmoothingEnabled = false;
-  for (let y = 0; y < rows; y += 1) {
-    for (let x = 0; x < cols; x += 1) {
-      const v = map[y][x];
-      if (!v) continue;
-      const dx = (x - cols / 2) * px;
-      const dy = (y - rows / 2) * px;
-      ctx.fillStyle = outline;
-      ctx.fillRect(dx - 1, dy - 1, px + 2, px + 2);
-      ctx.fillStyle = v === 1 ? wing : body;
-      ctx.fillRect(dx, dy, px, px);
-    }
-  }
+  ctx.imageSmoothingEnabled = true;
+
+  const wing = (side) => {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.rotate(-0.35 - 0.7 * wingOpen);
+    ctx.scale(0.85 + 0.2 * wingOpen, 0.28 + 0.72 * wingOpen);
+    const glow = ctx.createRadialGradient(size * 0.35, 0, size * 0.04, size * 0.45, 0, size * 0.95);
+    glow.addColorStop(0, `rgba(${wr},${wg},${wb},0.88)`);
+    glow.addColorStop(0.45, `rgba(${wr},${wg},${wb},0.55)`);
+    glow.addColorStop(1, `rgba(${wr},${wg},${wb},0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(size * 0.5, 0, size * 0.78, size * 0.48, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  wing(1);
+  wing(-1);
+
+  ctx.fillStyle = `rgba(${br},${bg},${bb},0.82)`;
+  ctx.beginPath();
+  ctx.ellipse(size * 0.05, 0, size * 0.11, size * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -479,19 +493,26 @@ function paintHeroPixels() {
   mosaicScratchCtx.clearRect(0, 0, w, h);
   mosaicScratchCtx.drawImage(mosaicCache, 0, 0);
 
-  // Cursor penetrates the mosaic to the photo below.
+  // Cursor and side fade stay on the mosaic, outside her figure.
   if (amount > 0.01) {
     const radius = Math.hypot(w, h) * (0.18 + 0.28 * amount);
     punchClearOval(mosaicScratchCtx, heroPix.cx * w, heroPix.cy * h, radius, radius);
   }
+  paintPixelSideWash(mosaicScratchCtx, w, h, cell);
 
   heroCtx.drawImage(mosaicScratch, 0, 0);
 
-  // Left/right dissolve into black at mosaic cell steps.
-  paintPixelSideWash(heroCtx, w, h, cell);
+  if (frameScratch.width !== w || frameScratch.height !== h) {
+    frameScratch.width = w;
+    frameScratch.height = h;
+  }
+  frameScratchCtx.clearRect(0, 0, w, h);
+  frameScratchCtx.drawImage(heroCanvas, 0, 0);
 
-  // Butterflies last so side wash / veil math can't erase them; still skip clear face.
-  butterflies.forEach((b) => drawPixelButterfly(heroCtx, b, cell));
+  butterflies.forEach((b) => drawPixelButterfly(heroCtx, b));
+
+  // Put her figure back over the butterflies so they read as behind her.
+  stampSubjectInFront(heroCtx, frameScratch, w, h);
 }
 
 function stepHeroAnim(ts) {

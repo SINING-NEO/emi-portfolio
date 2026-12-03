@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261204">
 </head>
 <body>
   <a class="skip" href="#work">Skip to work</a>
@@ -48,6 +48,7 @@
           </span>
         </h1>
         <p class="lede">Turning messy data into clear, useful answers.</p>
+        <p class="hero-hint">Touch or move across the mosaic to clear the photo.</p>
         <div class="hero-actions">
           <a class="btn" href="#work">View work</a>
           <a class="btn ghost" href="#about">About Emi</a>
@@ -63,7 +64,7 @@
     </section>
 
     <section class="about" id="about">
-      <p class="kicker">About</p>
+      <p class="kicker"><span class="idx">01</span> About</p>
       <h2 class="type-lockup" aria-label="The curious journey behind the models">
         <span class="lockup-line">
           <span class="lockup-heavy">The</span>
@@ -111,7 +112,7 @@
     </section>
 
     <section class="work" id="work">
-      <p class="kicker">Selected work</p>
+      <p class="kicker"><span class="idx">02</span> Selected work</p>
       <h2 class="type-lockup" aria-label="Making sense of data">
         <span class="lockup-line">
           <span class="lockup-heavy">Making</span>
@@ -141,12 +142,12 @@
           </p>
           <button class="carousel-btn" type="button" data-carousel-next aria-label="Next project">›</button>
         </div>
-        <p class="carousel-hint">Drag to spin · click the front card to open</p>
+        <p class="carousel-hint">Drag to spin · open the front card</p>
       </section>
     </section>
 
     <section class="path" id="path">
-      <p class="kicker">Path</p>
+      <p class="kicker"><span class="idx">03</span> Path</p>
       <h2 class="type-lockup" aria-label="The path so far">
         <span class="lockup-line">
           <span class="lockup-heavy">The</span>
@@ -160,60 +161,66 @@
         </span>
       </h2>
       <div class="path-grid">
-        <div>
+        <div class="path-col">
           <h3>Education</h3>
-          <article>
-            <p class="when">2025 – 2028</p>
-            <h4>Singapore Polytechnic</h4>
-            <p>Diploma in Applied AI &amp; Analytics · CGPA 3.92 · CCA Gold with Honours</p>
-          </article>
-          <article>
-            <p class="when">2013 – 2024</p>
-            <h4>Pride International School Myanmar</h4>
-            <p>Cambridge IGCSE — 5 A*s, 2 As</p>
-          </article>
+          <div class="timeline">
+            <article>
+              <p class="when">2025 – 2028</p>
+              <h4>Singapore Polytechnic</h4>
+              <p>Diploma in Applied AI &amp; Analytics · CGPA 3.92 · CCA Gold with Honours</p>
+            </article>
+            <article>
+              <p class="when">2013 – 2024</p>
+              <h4>Pride International School Myanmar</h4>
+              <p>Cambridge IGCSE — 5 A*s, 2 As</p>
+            </article>
+          </div>
         </div>
-        <div>
+        <div class="path-col">
           <h3>Experience</h3>
-          <article>
-            <p class="when">Nov 2024 – Apr 2025</p>
-            <h4>Volunteer IELTS Trainer</h4>
-            <p>Freelance</p>
-          </article>
-          <article>
-            <p class="when">Aug – Dec 2024</p>
-            <h4>IGCSE Mathematics Tutor</h4>
-            <p>Freelance</p>
-          </article>
-          <article>
-            <p class="when">2026</p>
-            <h4>Events &amp; Crowd Engagement Staff</h4>
-            <p>Mummy’s Market Festival, Singapore EXPO</p>
-          </article>
+          <div class="timeline">
+            <article>
+              <p class="when">Nov 2024 – Apr 2025</p>
+              <h4>Volunteer IELTS Trainer</h4>
+              <p>Freelance</p>
+            </article>
+            <article>
+              <p class="when">Aug – Dec 2024</p>
+              <h4>IGCSE Mathematics Tutor</h4>
+              <p>Freelance</p>
+            </article>
+            <article>
+              <p class="when">2026</p>
+              <h4>Events &amp; Crowd Engagement Staff</h4>
+              <p>Mummy’s Market Festival, Singapore EXPO</p>
+            </article>
+          </div>
         </div>
-        <div>
+        <div class="path-col">
           <h3>Highlights</h3>
-          <article>
-            <p class="when">Hackathon</p>
-            <h4>PolyFinTech Category Finalist</h4>
-            <p>CLARITY, an agentic AI assistant</p>
-          </article>
-          <article>
-            <p class="when">Hackathon</p>
-            <h4>Top 10 Team</h4>
-            <p>SP Entrepreneurship Hackathon</p>
-          </article>
-          <article>
-            <p class="when">Leadership</p>
-            <h4>Event Chairperson</h4>
-            <p>SP International Students’ Club · 200+ participants</p>
-          </article>
+          <div class="timeline">
+            <article>
+              <p class="when">Hackathon</p>
+              <h4>PolyFinTech Category Finalist</h4>
+              <p>CLARITY, an agentic AI assistant</p>
+            </article>
+            <article>
+              <p class="when">Hackathon</p>
+              <h4>Top 10 Team</h4>
+              <p>SP Entrepreneurship Hackathon</p>
+            </article>
+            <article>
+              <p class="when">Leadership</p>
+              <h4>Event Chairperson</h4>
+              <p>SP International Students’ Club · 200+ participants</p>
+            </article>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="quote" aria-label="Recommendation">
-      <p class="kicker">Recommendation</p>
+      <p class="kicker"><span class="idx">04</span> Recommendation</p>
       <h2 class="type-lockup type-lockup-sm" aria-label="Kind words">
         <span class="lockup-line">
           <span class="lockup-heavy">Kind</span>
@@ -221,37 +228,41 @@
         </span>
       </h2>
       <blockquote>
-        “She was responsible, organised, and always willing to contribute ideas. She helped the team stay on track and made sure that our work was clear, meaningful, and well-presented.”
+        <p>She was responsible, organised, and always willing to contribute ideas. She helped the team stay on track and made sure that our work was clear, meaningful, and well-presented.</p>
       </blockquote>
       <p class="quote-by">Yan Myoe Naing · classmate and assistant class representative · May 2026</p>
     </section>
 
     <section class="contact" id="contact">
-      <p class="kicker">Contact</p>
-      <h2 class="type-lockup" aria-label="Let’s talk">
-        <span class="lockup-line">
-          <span class="lockup-outline">Let’s</span>
-        </span>
-        <span class="lockup-line">
-          <span class="lockup-script">talk</span>
-        </span>
-      </h2>
-      <p class="contact-lead">Open to internships in machine learning and data analytics. I’d love to hear from you.</p>
-      <ul class="contact-list">
-        <li>
-          <span>Email</span>
-          <a href="mailto:phyusinlynn9@gmail.com">phyusinlynn9@gmail.com</a>
-        </li>
-        <li>
-          <span>LinkedIn</span>
-          <a href="https://www.linkedin.com/in/phyusinlynn/" target="_blank" rel="noopener noreferrer">linkedin.com/in/phyusinlynn</a>
-        </li>
-        <li>
-          <span>GitHub</span>
-          <a href="https://github.com/emi-psl" target="_blank" rel="noopener noreferrer">github.com/emi-psl</a>
-        </li>
-      </ul>
-      <a class="btn" href="mailto:phyusinlynn9@gmail.com">Write to Emi</a>
+      <div class="contact-grid">
+        <div>
+          <p class="kicker"><span class="idx">05</span> Contact</p>
+          <h2 class="type-lockup" aria-label="Let’s talk">
+            <span class="lockup-line">
+              <span class="lockup-outline">Let’s</span>
+            </span>
+            <span class="lockup-line">
+              <span class="lockup-script">talk</span>
+            </span>
+          </h2>
+          <p class="contact-lead">Open to internships in machine learning and data analytics. I’d love to hear from you.</p>
+          <a class="btn" href="mailto:phyusinlynn9@gmail.com">Write to Emi</a>
+        </div>
+        <ul class="contact-list">
+          <li>
+            <span>Email</span>
+            <a href="mailto:phyusinlynn9@gmail.com">phyusinlynn9@gmail.com</a>
+          </li>
+          <li>
+            <span>LinkedIn</span>
+            <a href="https://www.linkedin.com/in/phyusinlynn/" target="_blank" rel="noopener noreferrer">linkedin.com/in/phyusinlynn</a>
+          </li>
+          <li>
+            <span>GitHub</span>
+            <a href="https://github.com/emi-psl" target="_blank" rel="noopener noreferrer">github.com/emi-psl</a>
+          </li>
+        </ul>
+      </div>
     </section>
   </main>
 
@@ -281,7 +292,7 @@
     </aside>
   </div>
 
-  <script src="projects.js?v=20261201b"></script>
-  <script src="main.js?v=20261201b"></script>
+  <script src="projects.js?v=20261204b"></script>
+  <script src="main.js?v=20261204d"></script>
 </body>
 </html>
